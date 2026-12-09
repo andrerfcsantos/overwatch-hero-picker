@@ -45,8 +45,9 @@ export interface HeroPerk {
   /**
    * Perks a patch has removed from the game. They stay in `minor`/`major` so
    * old share links still show what was rolled, but are never rolled again.
+   * Listed per tier, so a perk that moves tier is retired only from its old one.
    */
-  retired?: readonly string[];
+  retired?: { minor?: readonly string[]; major?: readonly string[] };
 }
 
 /** A chosen perk pair, stored as indices into the hero's `HeroPerk` lists. */

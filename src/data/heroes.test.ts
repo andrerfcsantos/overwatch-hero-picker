@@ -112,6 +112,18 @@ describe("hero data", () => {
     );
   });
 
+  test("includes Hudson as a selectable Damage hero", () => {
+    expect(getAllHeroes()).toContainEqual(
+      expect.objectContaining({
+        key: "hudson",
+        name: "Hudson",
+        role: "DAMAGE",
+        subRole: "SPECIALIST",
+        selected: true,
+      }),
+    );
+  });
+
   test("lists Sombra as a Support Tactician", () => {
     expect(getAllHeroes()).toContainEqual(
       expect.objectContaining({
@@ -135,22 +147,37 @@ describe("hero data", () => {
 
   test("retires only listed perks and leaves every hero one per tier", () => {
     for (const key of heroKeys) {
-      const { minor, major, retired = [] } = heroPerks[key];
-      for (const perk of retired) {
-        expect([...minor, ...major]).toContain(perk);
+      const { retired } = heroPerks[key];
+      for (const tier of ["minor", "major"] as const) {
+        const perks = heroPerks[key][tier];
+        const gone = retired?.[tier] ?? [];
+        for (const perk of gone) {
+          expect(perks).toContain(perk);
+        }
+        expect(perks.some((perk) => !gone.includes(perk))).toBe(true);
       }
-      expect(minor.some((perk) => !retired.includes(perk))).toBe(true);
-      expect(major.some((perk) => !retired.includes(perk))).toBe(true);
     }
   });
 
   test("never rolls a retired perk", () => {
-    const { minor, major, retired = [] } = heroPerks.sombra;
+    const { minor, major, retired } = heroPerks.sombra;
     for (let i = 0; i < 200; i++) {
       const pick = randomPerkIndices("sombra");
-      expect(retired).not.toContain(minor[pick!.minor]);
-      expect(retired).not.toContain(major[pick!.major]);
+      expect(retired?.minor).not.toContain(minor[pick!.minor]);
+      expect(retired?.major).not.toContain(major[pick!.major]);
     }
+  });
+
+  test("rolls a perk that moved tier only in its new tier", () => {
+    const { minor, major } = heroPerks.wreckingball;
+    const rolled = { minor: new Set<string>(), major: new Set<string>() };
+    for (let i = 0; i < 200; i++) {
+      const pick = randomPerkIndices("wreckingball");
+      rolled.minor.add(minor[pick!.minor]);
+      rolled.major.add(major[pick!.major]);
+    }
+    expect([...rolled.minor].sort()).toEqual(["Multi-Ball", "Pack Rat"]);
+    expect([...rolled.major].sort()).toEqual(["Hang Time", "Steamroller"]);
   });
 
   test("has sprite map entries and webp assets for every hero", () => {

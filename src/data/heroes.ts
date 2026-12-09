@@ -364,6 +364,13 @@ const heroDefinitions: Record<string, Hero> = {
     selected: true,
     key: "vendetta",
   },
+  hudson: {
+    name: "Hudson",
+    role: "DAMAGE",
+    subRole: "SPECIALIST",
+    selected: true,
+    key: "hudson",
+  },
   ana: {
     name: "Ana",
     role: "SUPPORT",
