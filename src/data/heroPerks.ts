@@ -16,15 +16,16 @@ export const heroPerks: Record<string, HeroPerk> = {
   roadhog: {
     minor: ["Scrap Hook", "Shrapnel Launcher", "Here, Piggy Piggy"],
     major: ["Hogdrogen Exposure", "Pulled Pork", "Toxic Exhaust"],
-    retired: ["Shrapnel Launcher", "Pulled Pork"],
+    retired: { minor: ["Shrapnel Launcher"], major: ["Pulled Pork"] },
   },
   winston: {
     minor: ["Heavy Landing", "Electric Charge"],
     major: ["Chain Lightning", "Revitalizing Barrier"],
   },
   wreckingball: {
-    minor: ["Multi-Ball", "Steamroller"],
-    major: ["Hang Time", "Adaptive Barrier"],
+    minor: ["Multi-Ball", "Steamroller", "Pack Rat"],
+    major: ["Hang Time", "Adaptive Barrier", "Steamroller"],
+    retired: { minor: ["Steamroller"], major: ["Adaptive Barrier"] },
   },
   zarya: {
     minor: ["Jump-Ups", "Spotter"],
@@ -52,7 +53,7 @@ export const heroPerks: Record<string, HeroPerk> = {
   },
   cassidy: {
     minor: ["Giddy Up", "Bang Bang"],
-    major: ["Silver Bullet", "Rollin' Round-Ups"],
+    major: ["Silver Bullet", "Rollin' Round-Up"],
   },
   mei: {
     minor: ["Skating Rink", "Glacial Propulsion"],
@@ -69,7 +70,7 @@ export const heroPerks: Record<string, HeroPerk> = {
   shion: {
     minor: ["Rapid Reload", "X Machina", "Survival Instinct"],
     major: ["Refuel", "Faces of Death"],
-    retired: ["Rapid Reload"],
+    retired: { minor: ["Rapid Reload"] },
   },
   sierra: {
     minor: ["Full Flight", "Tight Grip"],
@@ -87,7 +88,10 @@ export const heroPerks: Record<string, HeroPerk> = {
       "Data Packet",
       "Cybersecurity",
     ],
-    retired: ["Encrypted Upload", "High-Speed Bandwidth", "Viral Replication"],
+    retired: {
+      minor: ["Encrypted Upload"],
+      major: ["High-Speed Bandwidth", "Viral Replication"],
+    },
   },
   symmetra: {
     minor: ["Perfect Alignment", "Sentry Capacity"],
@@ -108,7 +112,7 @@ export const heroPerks: Record<string, HeroPerk> = {
   ana: {
     minor: ["Speed Serum", "Groggy", "Local Anesthetic"],
     major: ["Headhunter", "Biotic Bounce"],
-    retired: ["Groggy"],
+    retired: { minor: ["Groggy"] },
   },
   brigitte: {
     minor: ["Combat Medic", "Morale Boost"],
@@ -140,7 +144,7 @@ export const heroPerks: Record<string, HeroPerk> = {
   },
   ashe: {
     minor: ["Remote Detonator", "Double-Barreled"],
-    major: ["Airburst", "Viper Sting"],
+    major: ["Airburst", "Viper's Sting"],
   },
   echo: {
     minor: ["Aerial Munitions", "Partial Scan"],
@@ -151,7 +155,7 @@ export const heroPerks: Record<string, HeroPerk> = {
     major: ["Dual Thrusters", "Friction Generators"],
   },
   junkerqueen: {
-    minor: ["Rampant Change", "Battle Shout"],
+    minor: ["Rampant Charge", "Battle Shout"],
     major: ["Savage Satiation", "Willy-Willy"],
   },
   kiriko: {
@@ -225,5 +229,9 @@ export const heroPerks: Record<string, HeroPerk> = {
   doctrine: {
     minor: ["Saving Grace", "Sanguine Siphon"],
     major: ["Transfusion", "Cost of Life"],
+  },
+  hudson: {
+    minor: ["Storm Protection", "Wiretap"],
+    major: ["Static Recharge", "Knockout"],
   },
 };

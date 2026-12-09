@@ -42,8 +42,8 @@ export function randomPerkIndices(heroKey: string): PerkPick | null {
   const perks = heroPerks[heroKey];
   if (!perks) return null;
   return {
-    minor: randomActivePerkIndex(perks.minor, perks.retired),
-    major: randomActivePerkIndex(perks.major, perks.retired),
+    minor: randomActivePerkIndex(perks.minor, perks.retired?.minor),
+    major: randomActivePerkIndex(perks.major, perks.retired?.major),
   };
 }
 

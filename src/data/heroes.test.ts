@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vite-plus/test";
 
-import { randomPerkIndices } from "@/lib/heroService";
+import { perksFromIndices, randomPerkIndices } from "@/lib/heroService";
 import { SHARE_HERO_ORDER } from "@/lib/share/heroOrder";
 import {
   SUB_ROLES,
@@ -18,9 +18,9 @@ import { spritePositions } from "./spriteMap";
 const heroAssetsDir = path.join(process.cwd(), "public/assets/imgs/heroes");
 
 /**
- * Snapshot of the share index space as first published. Share links encode hero
- * indices against it, so entries may only be APPENDED — never reordered or
- * removed. Add new heroes to the end of SHARE_HERO_ORDER and leave this alone.
+ * Snapshot of the published share index space. Share links encode hero indices
+ * against it, so entries may only be APPENDED — never reordered or removed. Add
+ * a new hero to the end of SHARE_HERO_ORDER and to the end of this list.
  */
 const FROZEN_SHARE_ORDER_PREFIX = [
   "dva",
@@ -75,6 +75,9 @@ const FROZEN_SHARE_ORDER_PREFIX = [
   "jetpackcat",
   "mizuki",
   "wuyang",
+  "dmon",
+  "doctrine",
+  "hudson",
 ];
 
 describe("hero data", () => {
@@ -112,6 +115,18 @@ describe("hero data", () => {
     );
   });
 
+  test("includes Hudson as a selectable Damage hero", () => {
+    expect(getAllHeroes()).toContainEqual(
+      expect.objectContaining({
+        key: "hudson",
+        name: "Hudson",
+        role: "DAMAGE",
+        subRole: "SPECIALIST",
+        selected: true,
+      }),
+    );
+  });
+
   test("lists Sombra as a Support Tactician", () => {
     expect(getAllHeroes()).toContainEqual(
       expect.objectContaining({
@@ -135,22 +150,44 @@ describe("hero data", () => {
 
   test("retires only listed perks and leaves every hero one per tier", () => {
     for (const key of heroKeys) {
-      const { minor, major, retired = [] } = heroPerks[key];
-      for (const perk of retired) {
-        expect([...minor, ...major]).toContain(perk);
+      const { retired } = heroPerks[key];
+      for (const tier of ["minor", "major"] as const) {
+        const perks = heroPerks[key][tier];
+        const gone = retired?.[tier] ?? [];
+        for (const perk of gone) {
+          expect(perks).toContain(perk);
+        }
+        expect(perks.some((perk) => !gone.includes(perk))).toBe(true);
       }
-      expect(minor.some((perk) => !retired.includes(perk))).toBe(true);
-      expect(major.some((perk) => !retired.includes(perk))).toBe(true);
     }
   });
 
   test("never rolls a retired perk", () => {
-    const { minor, major, retired = [] } = heroPerks.sombra;
+    const { minor, major, retired } = heroPerks.sombra;
     for (let i = 0; i < 200; i++) {
       const pick = randomPerkIndices("sombra");
-      expect(retired).not.toContain(minor[pick!.minor]);
-      expect(retired).not.toContain(major[pick!.major]);
+      expect(retired?.minor).not.toContain(minor[pick!.minor]);
+      expect(retired?.major).not.toContain(major[pick!.major]);
     }
+  });
+
+  test("rolls a perk that moved tier only in its new tier", () => {
+    const { minor, major } = heroPerks.wreckingball;
+    const rolled = { minor: new Set<string>(), major: new Set<string>() };
+    for (let i = 0; i < 200; i++) {
+      const pick = randomPerkIndices("wreckingball");
+      rolled.minor.add(minor[pick!.minor]);
+      rolled.major.add(major[pick!.major]);
+    }
+    expect([...rolled.minor].sort()).toEqual(["Multi-Ball", "Pack Rat"]);
+    expect([...rolled.major].sort()).toEqual(["Hang Time", "Steamroller"]);
+  });
+
+  test("still shows retired perks from old share links", () => {
+    expect(perksFromIndices("wreckingball", { minor: 1, major: 1 })).toEqual({
+      minor: "Steamroller",
+      major: "Adaptive Barrier",
+    });
   });
 
   test("has sprite map entries and webp assets for every hero", () => {

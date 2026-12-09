@@ -69,6 +69,7 @@ export const SHARE_HERO_ORDER: readonly string[] = [
   "wuyang",
   "dmon",
   "doctrine",
+  "hudson",
 ];
 
 /** Marker byte for "no hero in this slot". */
