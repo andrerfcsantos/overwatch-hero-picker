@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, test } from "vite-plus/test";
 
-import { randomPerkIndices } from "@/lib/heroService";
+import { perksFromIndices, randomPerkIndices } from "@/lib/heroService";
 import { SHARE_HERO_ORDER } from "@/lib/share/heroOrder";
 import {
   SUB_ROLES,
@@ -18,9 +18,9 @@ import { spritePositions } from "./spriteMap";
 const heroAssetsDir = path.join(process.cwd(), "public/assets/imgs/heroes");
 
 /**
- * Snapshot of the share index space as first published. Share links encode hero
- * indices against it, so entries may only be APPENDED — never reordered or
- * removed. Add new heroes to the end of SHARE_HERO_ORDER and leave this alone.
+ * Snapshot of the published share index space. Share links encode hero indices
+ * against it, so entries may only be APPENDED — never reordered or removed. Add
+ * a new hero to the end of SHARE_HERO_ORDER and to the end of this list.
  */
 const FROZEN_SHARE_ORDER_PREFIX = [
   "dva",
@@ -75,6 +75,9 @@ const FROZEN_SHARE_ORDER_PREFIX = [
   "jetpackcat",
   "mizuki",
   "wuyang",
+  "dmon",
+  "doctrine",
+  "hudson",
 ];
 
 describe("hero data", () => {
@@ -178,6 +181,13 @@ describe("hero data", () => {
     }
     expect([...rolled.minor].sort()).toEqual(["Multi-Ball", "Pack Rat"]);
     expect([...rolled.major].sort()).toEqual(["Hang Time", "Steamroller"]);
+  });
+
+  test("still shows retired perks from old share links", () => {
+    expect(perksFromIndices("wreckingball", { minor: 1, major: 1 })).toEqual({
+      minor: "Steamroller",
+      major: "Adaptive Barrier",
+    });
   });
 
   test("has sprite map entries and webp assets for every hero", () => {
