@@ -159,5 +159,52 @@ const HeroTile = memo(function HeroTile({
   );
 });
 
+/**
+ * The roster's shape with nothing in it, for the page's static HTML: the same
+ * groups and as many tiles, so the real roster takes its place without the
+ * page moving. Nothing in it says who is selected, which is not known yet.
+ */
+export function PoolEditorSkeleton({
+  rail = false,
+  placeholder,
+}: {
+  rail?: boolean;
+  /** The class that draws a tile, the checkbox or a line of text as empty. */
+  placeholder: { block: string; line: string; tile: string };
+}) {
+  return (
+    <div className={rail ? styles.rail : undefined}>
+      {ROLE_GROUPS.map(({ key, label: roleLabel, heroes }) => (
+        <section key={key} className={styles.group}>
+          <div className={styles.groupHead}>
+            <span className={styles.roleCheck}>
+              <span className={`${ui.check} ${placeholder.block}`} />
+              <RoleSpriteIcon
+                roleKey={key}
+                alt=""
+                className={`${ui.roleIcon} ${styles.groupIcon}`}
+              />
+              {roleLabel}
+            </span>
+            <span className={styles.count}>
+              <span className={placeholder.line} />
+            </span>
+            <span className={`${ui.link} ${styles.only}`}>
+              {ONLY_LABEL[key]}
+            </span>
+          </div>
+          <ul className={styles.tiles}>
+            {heroes.map((hero) => (
+              <li key={hero.key}>
+                <span className={`${styles.hero} ${placeholder.tile}`} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** Memoized: give it stable callbacks, or it redraws with its parent. */
 export default memo(PoolEditor);
