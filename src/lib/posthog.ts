@@ -23,7 +23,11 @@ import {
   scrubSecrets,
   settleView,
 } from "@/lib/analytics";
-import { keepingCurrentView, restorePreviousView } from "@/lib/posthogPageview";
+import {
+  keepingCurrentView,
+  restorePreviousView,
+  syncCurrentViewTime,
+} from "@/lib/posthogPageview";
 
 export function initPosthog(projectToken: string, host: string): AnalyticsSink {
   posthog.init(projectToken, {
@@ -65,6 +69,7 @@ export function initPosthog(projectToken: string, host: string): AnalyticsSink {
         restorePreviousView(posthog, event);
         return null;
       }
+      if (event.event === "$pageview") syncCurrentViewTime(posthog, event);
       scrubSecrets(event.properties);
       scrubSecrets(event.properties?.$set);
       scrubSecrets(event.properties?.$set_once);

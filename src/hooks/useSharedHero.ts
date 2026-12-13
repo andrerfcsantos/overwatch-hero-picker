@@ -9,7 +9,6 @@ import { ShareErrorReason } from "@/lib/share/binary";
 import { tryDecodeShare } from "@/lib/share/codec";
 import { PickerPreset } from "@/lib/share/types";
 import {
-  SHARE_PARAM,
   SHARE_PATHS,
   readShareParam,
   sharePath,
@@ -64,9 +63,12 @@ export function useSharedHero() {
 
     // The kind travels inside the payload, so a link opened on the wrong page
     // can send itself where it belongs. The destination reports the open.
+    // The rest of the query goes along: an overlay link mistyped onto this
+    // page keeps its room keys, so the destination still knows not to
+    // apply it (see `mayCarryRoomKeys`).
     if (decoded.payload.kind !== "hero-result") {
       window.location.replace(
-        `${SHARE_PATHS[decoded.payload.kind]}?${SHARE_PARAM}=${raw}`,
+        `${SHARE_PATHS[decoded.payload.kind]}${window.location.search}`,
       );
       return;
     }

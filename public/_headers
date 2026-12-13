@@ -94,9 +94,8 @@
 # The overlay's and companion's links carry room keys (and the overlay's a
 # share payload), and with the default policy a page opened from one would
 # get the whole URL as its referrer, for its analytics to send on. Only the
-# origin is passed on. /overlay/* also covers a mistyped link under it. A
-# mistyped link anywhere else lands on the 404 page, which sets the same
-# policy as it starts (instrumentation-client).
+# origin is passed on. /overlay/* also covers a mistyped link under it. The
+# site's own pages set the same policy in their HTML (app/layout).
 /overlay
   Referrer-Policy: strict-origin
 /overlay/*

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import { keepingCurrentView, restorePreviousView } from "./posthogPageview";
+import {
+  keepingCurrentView,
+  restorePreviousView,
+  syncCurrentViewTime,
+} from "./posthogPageview";
 
 /** Shaped like the published SDK, whose bundle minifies the field's name. */
 function fakeSdk(current?: { pageViewId: string }) {
@@ -64,5 +68,34 @@ describe("restorePreviousView", () => {
     sdk.capturePageview("dropped");
     restorePreviousView(sdk, { properties: { $pageview_id: "dropped" } });
     expect(sdk.getPageViewId()).toBeUndefined();
+  });
+});
+
+describe("syncCurrentViewTime", () => {
+  test("moves the current view's start to the time its event was given", () => {
+    const sdk = fakeSdk();
+    sdk.pageViewManager.cu = {
+      pageViewId: "landing",
+      pathname: "/",
+      timestamp: new Date(5_000),
+    };
+    syncCurrentViewTime(sdk, {
+      properties: { $pageview_id: "landing" },
+      timestamp: new Date(0),
+    });
+    expect(sdk.pageViewManager.cu).toEqual({
+      pageViewId: "landing",
+      pathname: "/",
+      timestamp: new Date(0),
+    });
+  });
+
+  test("leaves another view alone", () => {
+    const sdk = fakeSdk({ pageViewId: "other" });
+    syncCurrentViewTime(sdk, {
+      properties: { $pageview_id: "landing" },
+      timestamp: new Date(0),
+    });
+    expect(sdk.pageViewManager.cu).toEqual({ pageViewId: "other" });
   });
 });

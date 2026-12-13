@@ -83,3 +83,19 @@ export function restorePreviousView(sdk: unknown, dropped: DroppedView): void {
         : undefined,
   };
 }
+
+/**
+ * For a `$pageview` whose time was changed in `before_send` (the SDK's own
+ * view of the landing page, dated to when the visitor arrived): the SDK
+ * noted the time it sent it as the view's start, and would measure the time
+ * spent on it (`$prev_pageview_duration`) from then. Moves that to match.
+ */
+export function syncCurrentViewTime(sdk: unknown, view: DroppedView): void {
+  const state = sdk as PageviewState;
+  const manager = state.pageViewManager as Record<string, unknown> | undefined;
+  const key = currentViewKey(state);
+  if (!manager || key === undefined || !view.timestamp) return;
+  const current = manager[key] as Record<string, unknown>;
+  if (current.pageViewId !== view.properties?.$pageview_id) return;
+  manager[key] = { ...current, timestamp: new Date(view.timestamp) };
+}

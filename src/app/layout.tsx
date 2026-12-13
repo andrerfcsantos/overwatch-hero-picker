@@ -11,6 +11,13 @@ import { DESIGN_BOOT_SCRIPT } from "@/lib/design";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.owheropicker.com"),
+  // A page opened from another page of the site learns only the origin, as
+  // other sites already do by default. Overlay and companion links carry
+  // room keys, and one mistyped or edited onto the site (its 404 page, or
+  // any page with a room key in the query) would otherwise hand them, in
+  // its URL, to the next page and its analytics. Static, so it holds before
+  // any script has run.
+  referrer: "strict-origin",
   title: "Overwatch Random Hero Picker | For teams and solo players",
   description:
     "Overwatch Hero Picker for teams and solo players. Get random heroes from the ones you select. Choose heroes for Quick Play, Competitive and other game modes.",
