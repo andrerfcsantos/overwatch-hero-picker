@@ -10,16 +10,22 @@ import {
   useRef,
   useState,
 } from "react";
+import dynamic from "next/dynamic";
 import { useHeroes } from "@/context/HeroContext";
 import { usePresets } from "@/context/PresetContext";
 import { clearPanel, readPanel, writePanel } from "@/lib/panels";
 import { type PresetChanges, presetChanges } from "@/lib/presets/changes";
 import { shortcutForIndex } from "@/lib/presets/types";
 import SpriteIcon from "@/components/SpriteIcon";
-import PresetSheet from "./PresetSheet";
+import { preloadOnIntent } from "./preload";
 import TipButton from "./TipButton";
 import ui from "./ui.module.css";
 import styles from "./PresetToolbar.module.css";
+
+// The manager loads when it is about to be opened, not with the picker:
+// managing presets is a detour most visits do not take.
+const loadPresetSheet = () => import("./PresetSheet");
+const PresetSheet = dynamic(() => import("./PresetSheet"));
 
 /**
  * Which preset the selection comes from, and everything done about that from
@@ -291,6 +297,7 @@ function PresetToolbar() {
                   className={ui.link}
                   aria-haspopup="dialog"
                   onClick={openManager}
+                  {...preloadOnIntent(loadPresetSheet)}
                 >
                   Manage presets
                 </button>
@@ -380,6 +387,7 @@ function PresetToolbar() {
             className={`${ui.link} ${styles.manage}`}
             aria-haspopup="dialog"
             onClick={openManager}
+            {...preloadOnIntent(loadPresetSheet)}
           >
             Manage presets
           </button>
@@ -391,16 +399,20 @@ function PresetToolbar() {
         <span key={announcement.n}>{announcement.text}</span>
       </p>
 
-      <PresetSheet
-        open={managing}
-        onClose={() => {
-          setManaging(false);
-          clearPanel("presets");
-          // Whatever opened the sheet may be gone, so focus returns to the
-          // name, which shows what the sheet left applied.
-          buttonRef.current?.focus();
-        }}
-      />
+      {/* Only on the page while open: closed, the sheet is an empty dialog,
+          and its code has no need to load. */}
+      {managing && (
+        <PresetSheet
+          open
+          onClose={() => {
+            setManaging(false);
+            clearPanel("presets");
+            // Whatever opened the sheet may be gone, so focus returns to the
+            // name, which shows what the sheet left applied.
+            buttonRef.current?.focus();
+          }}
+        />
+      )}
     </div>
   );
 }
