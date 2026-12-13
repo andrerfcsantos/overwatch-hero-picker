@@ -494,6 +494,8 @@ a:hover {
 
 .hero-portrait {
   width: min(180px, 75%);
+  /* The height follows the width, whatever the image's height attribute says. */
+  height: auto;
   aspect-ratio: 180 / 310;
 }
 

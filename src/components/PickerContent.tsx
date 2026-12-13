@@ -5,13 +5,13 @@ import type { Picker } from "@/hooks/usePicker";
 import HeroFilterPanel from "@/components/HeroFilterPanel";
 import ShareButton from "@/components/ShareButton";
 import SharedPresetNotice from "@/components/SharedPresetNotice";
-import SpriteIcon from "@/components/SpriteIcon";
+import HeroPortrait from "@/components/HeroPortrait";
 import RoleSpriteIcon from "@/components/RoleSpriteIcon";
 
 /** The classic design of the random hero page. Its behaviour is `usePicker`. */
 export default function PickerContent({ picker }: { picker: Picker }) {
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const portraitRef = useRef<HTMLDivElement>(null);
+  const portraitRef = useRef<HTMLImageElement>(null);
   const {
     selectedHero,
     perkLabels,
@@ -125,10 +125,10 @@ export default function PickerContent({ picker }: { picker: Picker }) {
           {selectedHero && (
             <div className="result-card">
               {showPortrait && (
-                <SpriteIcon
+                <HeroPortrait
                   ref={portraitRef}
                   heroKey={selectedHero.key}
-                  type="portrait"
+                  priority
                   className="hero-portrait mx-auto hero-portrait-animate"
                   alt={`${selectedHero.name} portrait`}
                 />

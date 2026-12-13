@@ -1,14 +1,11 @@
-import {
-  spritePositions,
-  ICON_SPRITE,
-  PORTRAIT_SPRITE,
-} from "@/data/spriteMap";
+import { spritePositions, ICON_SPRITE } from "@/data/spriteMap";
 
-type SpriteConfig = typeof ICON_SPRITE | typeof PORTRAIT_SPRITE;
+type SpriteConfig = typeof ICON_SPRITE;
 
 interface SpriteIconProps {
   heroKey: string;
-  type: "icon" | "portrait";
+  /** Portraits are single images now: see HeroPortrait. */
+  type: "icon";
   className?: string;
   alt: string;
   ref?: React.Ref<HTMLDivElement>;
@@ -28,12 +25,11 @@ function getSpriteStyle(sprite: SpriteConfig, col: number, row: number) {
 
 export default function SpriteIcon({
   heroKey,
-  type,
   className,
   alt,
   ref,
 }: SpriteIconProps) {
-  const sprite = type === "icon" ? ICON_SPRITE : PORTRAIT_SPRITE;
+  const sprite = ICON_SPRITE;
   const pos = spritePositions[heroKey];
   if (!pos) return null;
 

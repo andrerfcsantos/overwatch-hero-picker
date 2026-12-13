@@ -1,4 +1,5 @@
 import { ROLE_SPRITE, roleSpritePositions } from "@/data/spriteMap";
+import { heroPortraitSrc } from "@/lib/portraits";
 import { Hero } from "@/types/hero";
 
 /**
@@ -32,11 +33,6 @@ const ESCAPES: Record<string, string> = {
 
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ESCAPES[char]);
-}
-
-/** One portrait per hero, 180×310: about 10 KB, where the sprite sheet is 660. */
-export function heroPortraitSrc(heroKey: string): string {
-  return `/assets/imgs/heroes/portraits/${heroKey}.webp`;
 }
 
 function roleIconHtml(role: string, className: string): string {

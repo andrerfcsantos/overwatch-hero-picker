@@ -1,0 +1,61 @@
+/* Placeholders for the pages' static HTML (see PickerSkeleton.tsx and its
+   siblings): the shape of what is coming, in the colours of the design it is
+   coming in, and none of its content. */
+
+.block {
+  background: var(--hp-tile);
+  border-radius: var(--hp-radius);
+  opacity: 0.55;
+}
+
+/* A line of text not known yet, as tall as the text around it. */
+.line {
+  display: inline-block;
+  width: 6rem;
+  max-width: 100%;
+  height: 0.75em;
+  border-radius: 0.2em;
+  background: currentColor;
+  vertical-align: middle;
+  opacity: 0.14;
+}
+
+.wide {
+  width: 70%;
+}
+
+.short {
+  width: 3.5rem;
+}
+
+/* A row of a list, such as a preset. */
+.row {
+  height: 4.5rem;
+  margin-bottom: 0.5rem;
+}
+
+/* A hero tile, with no hero in it. */
+.tile {
+  background: var(--hp-tile);
+  opacity: 0.5;
+}
+
+.classicBlock {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 0.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .block,
+  .line,
+  .tile,
+  .classicBlock {
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    filter: brightness(1.25);
+  }
+}

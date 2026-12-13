@@ -6,7 +6,7 @@ import { getAllHeroes } from "@/data/heroes";
 import { overlayDesignFromSearch } from "@/lib/design";
 import { perksFromIndices } from "@/lib/heroService";
 import { readRawParam } from "@/lib/overlay";
-import { heroPortraitSrc } from "@/lib/overlayCard";
+import { heroPortraitSrc } from "@/lib/portraits";
 import {
   RoomConnectionStatus,
   RoomSocket,

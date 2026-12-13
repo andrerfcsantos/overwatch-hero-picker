@@ -6,12 +6,6 @@ export const ICON_SPRITE = {
   rows: 6,
 } as const;
 
-export const PORTRAIT_SPRITE = {
-  src: "/assets/imgs/sprites/hero-portraits.abcb6f1c89.webp",
-  columns: 10,
-  rows: 6,
-} as const;
-
 export const ROLE_SPRITE = {
   src: "/assets/imgs/sprites/role-icons.8561820fe4.webp",
   columns: 3,

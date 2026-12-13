@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef } from "react";
-import { perksFromIndices } from "@/lib/heroService";
 import { emptySlotConfig } from "@/lib/squadService";
 import { getAllHeroes } from "@/data/heroes";
 import type { Squad } from "@/hooks/useSquad";
@@ -15,6 +14,8 @@ import styles from "./SquadRefresh.module.css";
 
 const SIZES = [1, 2, 3, 4, 5, 6];
 const HERO_KEYS = getAllHeroes().map((hero) => hero.key);
+/** For a player the saved setup has no row for; the same object each time. */
+const NO_CONFIG = emptySlotConfig();
 
 /**
  * The new design of the squad generator: the setup and the roll in a rail
@@ -204,7 +205,7 @@ export default function SquadRefresh({ squad }: { squad: Squad }) {
 
         <ol ref={slotList} className={styles.slots}>
           {Array.from({ length: squadSize }, (_, index) => {
-            const config = configs[index] || emptySlotConfig();
+            const config = configs[index] || NO_CONFIG;
             const hero = heroes[index] || null;
             return (
               <SquadSlotRefresh
@@ -213,12 +214,9 @@ export default function SquadRefresh({ squad }: { squad: Squad }) {
                 hero={hero}
                 name={config.name}
                 disabledHeroes={config.disabledHeroes}
-                perks={
+                perkPick={
                   hero && randomizePerks
-                    ? perksFromIndices(
-                        hero.key,
-                        perkAssignments[hero.key] ?? null,
-                      )
+                    ? (perkAssignments[hero.key] ?? null)
                     : null
                 }
                 onNameChange={handleNameChange}

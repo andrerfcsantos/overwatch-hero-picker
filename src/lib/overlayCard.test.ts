@@ -1,11 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 
-import {
-  escapeHtml,
-  heroPortraitSrc,
-  overlayCardHtml,
-  overlayErrorHtml,
-} from "./overlayCard";
+import { escapeHtml, overlayCardHtml, overlayErrorHtml } from "./overlayCard";
+import { heroPortraitSrc } from "./portraits";
 
 const classes = new Proxy({} as Record<string, string>, {
   get: (_, name) => `c-${String(name)}`,

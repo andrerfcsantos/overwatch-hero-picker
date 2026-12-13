@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import { Hero, HeroRole } from "@/types/hero";
+import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
+import { Hero, HeroRole, PerkPick } from "@/types/hero";
+import { perksFromIndices } from "@/lib/heroService";
 import { ROLES, getAllHeroes } from "@/data/heroes";
 import RoleSpriteIcon from "@/components/RoleSpriteIcon";
 import SpriteIcon from "@/components/SpriteIcon";
@@ -18,8 +19,12 @@ interface SquadSlotRefreshProps {
   name: string;
   /** Heroes this player will not be given. */
   disabledHeroes: Set<string>;
-  /** Null when perks are off, or the hero has none. */
-  perks: { minor: string; major: string } | null;
+  /**
+   * The rolled perks as indices, null when perks are off or the hero has
+   * none. Indices rather than labels, as they are the same object from render
+   * to render.
+   */
+  perkPick: PerkPick | null;
   onNameChange: (index: number, name: string) => void;
   onDisabledChange: (index: number, disabled: Set<string>) => void;
   onResetFilters: (index: number) => void;
@@ -30,12 +35,12 @@ interface SquadSlotRefreshProps {
  * One player's row: who they are, what they rolled, and the pool they roll
  * from. The pool opens in place and is the same roster the picker uses.
  */
-export default function SquadSlotRefresh({
+function SquadSlotRefresh({
   index,
   hero,
   name,
   disabledHeroes,
-  perks,
+  perkPick,
   onNameChange,
   onDisabledChange,
   onResetFilters,
@@ -49,6 +54,10 @@ export default function SquadSlotRefresh({
   const [rerolls, setRerolls] = useState(0);
   useResultIntoView(row, rerolls, { ownRow: true });
 
+  const perks = useMemo(
+    () => (hero && perkPick ? perksFromIndices(hero.key, perkPick) : null),
+    [hero, perkPick],
+  );
   const player = name.trim() || `Player ${index + 1}`;
   const total = ALL_HEROES.length;
   // Counted against the heroes that exist, so a key left over from a hero that
@@ -61,33 +70,49 @@ export default function SquadSlotRefresh({
     ? (ROLES.find((role) => role.key === hero.role)?.label ?? "")
     : "";
 
-  const toggleHero = (heroKey: string) => {
-    const next = new Set(disabledHeroes);
-    if (next.has(heroKey)) next.delete(heroKey);
-    else next.add(heroKey);
-    onDisabledChange(index, next);
-  };
+  // Stable while this player's pool is, so the memoized roster below only
+  // redraws for a change to it.
+  const isIn = useCallback(
+    (heroKey: string) => !disabledHeroes.has(heroKey),
+    [disabledHeroes],
+  );
 
-  const setRole = (role: HeroRole, inPool: boolean) => {
-    const next = new Set(disabledHeroes);
-    for (const candidate of ALL_HEROES) {
-      if (candidate.role !== role) continue;
-      if (inPool) next.delete(candidate.key);
-      else next.add(candidate.key);
-    }
-    onDisabledChange(index, next);
-  };
+  const toggleHero = useCallback(
+    (heroKey: string) => {
+      const next = new Set(disabledHeroes);
+      if (next.has(heroKey)) next.delete(heroKey);
+      else next.add(heroKey);
+      onDisabledChange(index, next);
+    },
+    [disabledHeroes, onDisabledChange, index],
+  );
 
-  const onlyRole = (role: HeroRole) => {
-    onDisabledChange(
-      index,
-      new Set(
-        ALL_HEROES.filter((candidate) => candidate.role !== role).map(
-          (candidate) => candidate.key,
+  const setRole = useCallback(
+    (role: HeroRole, inPool: boolean) => {
+      const next = new Set(disabledHeroes);
+      for (const candidate of ALL_HEROES) {
+        if (candidate.role !== role) continue;
+        if (inPool) next.delete(candidate.key);
+        else next.add(candidate.key);
+      }
+      onDisabledChange(index, next);
+    },
+    [disabledHeroes, onDisabledChange, index],
+  );
+
+  const onlyRole = useCallback(
+    (role: HeroRole) => {
+      onDisabledChange(
+        index,
+        new Set(
+          ALL_HEROES.filter((candidate) => candidate.role !== role).map(
+            (candidate) => candidate.key,
+          ),
         ),
-      ),
-    );
-  };
+      );
+    },
+    [onDisabledChange, index],
+  );
 
   return (
     <li className={styles.slot}>
@@ -193,7 +218,7 @@ export default function SquadSlotRefresh({
           <PoolEditor
             compact
             label={player}
-            isIn={(heroKey) => !disabledHeroes.has(heroKey)}
+            isIn={isIn}
             onToggleHero={toggleHero}
             onSetRole={setRole}
             onOnlyRole={onlyRole}
@@ -204,3 +229,9 @@ export default function SquadSlotRefresh({
     </li>
   );
 }
+
+/**
+ * Memoized: typing a name or rerolling one player redraws that player's row,
+ * not every row. The squad hands it stable callbacks for that.
+ */
+export default memo(SquadSlotRefresh);

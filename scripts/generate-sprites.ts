@@ -7,8 +7,6 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
 /** Sources only the sprites are made from stay out of the deployed public/. */
 const ICONS_DIR = path.join(ROOT_DIR, "images/heroes/icons");
-/** Served one by one too, where a page shows a single hero. */
-const PORTRAITS_DIR = path.join(PUBLIC_DIR, "assets/imgs/heroes/portraits");
 const ROLES_DIR = path.join(ROOT_DIR, "images/roles");
 /**
  * Sprite sheets are named after a hash of their content, so public/_headers
@@ -111,11 +109,7 @@ async function generateRoleSprite(name: string): Promise<string> {
   return writeHashed(name, data);
 }
 
-function generateSpriteMap(src: {
-  icons: string;
-  portraits: string;
-  roles: string;
-}) {
+function generateSpriteMap(src: { icons: string; roles: string }) {
   const totalRows = Math.ceil(heroKeys.length / COLUMNS);
 
   const positions = heroKeys
@@ -134,12 +128,6 @@ function generateSpriteMap(src: {
 
 export const ICON_SPRITE = {
   src: "${src.icons}",
-  columns: ${COLUMNS},
-  rows: ${totalRows},
-} as const;
-
-export const PORTRAIT_SPRITE = {
-  src: "${src.portraits}",
   columns: ${COLUMNS},
   rows: ${totalRows},
 } as const;
@@ -166,14 +154,10 @@ ${rolePositions},
 
 async function main() {
   const icons = await generateSprite("hero-icons", ICONS_DIR, 95, 85);
-  const portraits = await generateSprite(
-    "hero-portraits",
-    PORTRAITS_DIR,
-    180,
-    310,
-  );
+  // No portrait sheet: pages that show a hero's portrait show one at a time,
+  // and load that hero's own file (lib/portraits).
   const roles = await generateRoleSprite("role-icons");
-  generateSpriteMap({ icons, portraits, roles });
+  generateSpriteMap({ icons, roles });
 
   console.log(
     `Done! ${heroKeys.length} heroes + ${roleKeys.length} roles processed.`,
