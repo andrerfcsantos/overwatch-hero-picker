@@ -68,7 +68,7 @@ function getLogoDataUrl(): string {
 }
 
 function getHeroIconDataUrls(): string[] {
-  const iconsDir = path.join(process.cwd(), "public/assets/imgs/heroes/icons");
+  const iconsDir = path.join(process.cwd(), "images/heroes/icons");
   return heroKeys.map((key) => {
     const buf = fs.readFileSync(path.join(iconsDir, `${key}.png`));
     return `data:image/png;base64,${buf.toString("base64")}`;
