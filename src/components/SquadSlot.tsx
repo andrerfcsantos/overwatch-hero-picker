@@ -4,7 +4,7 @@ import { useRef, useEffect } from "react";
 import { Hero, HeroRole } from "@/types/hero";
 import { getAllHeroes, getHeroesByRole, ROLES } from "@/data/heroes";
 import SpriteIcon from "@/components/SpriteIcon";
-import RoleSpriteIcon from "@/components/RoleSpriteIcon";
+import RoleIcon from "@/components/RoleIcon";
 import styles from "./SquadSlot.module.css";
 
 interface SquadSlotProps {
@@ -94,7 +94,7 @@ export default function SquadSlot({
               type="icon"
               alt={`${hero.name} icon`}
             />
-            <RoleSpriteIcon
+            <RoleIcon
               className={styles.heroRoleIcon}
               roleKey={hero.role}
               alt={hero.role}
@@ -155,7 +155,7 @@ export default function SquadSlot({
                     checked={!allDisabled}
                     onChange={() => toggleRole(key)}
                   />
-                  <RoleSpriteIcon
+                  <RoleIcon
                     className={styles.roleIcon}
                     roleKey={key}
                     alt={`${label} icon`}

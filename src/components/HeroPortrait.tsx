@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { whenIdle } from "@/lib/idle";
 import { heroPortraitSrc } from "@/lib/portraits";
 
 /** Portraits already asked for this visit; each is fetched at most once. */
@@ -53,54 +53,32 @@ export default function HeroPortrait({
   );
 }
 
-/** Starts fetching a portrait, if nothing has asked for it yet. */
-export function warmPortrait(heroKey: string) {
-  if (warmed.has(heroKey)) return;
-  warmed.add(heroKey);
-  const image = new Image();
-  image.decoding = "async";
-  image.src = heroPortraitSrc(heroKey);
-}
-
-/** How many more portraits each roll warms. */
-const WARM_PER_ROLL = 3;
-
 /**
- * Fetches a few portraits from the pool the next roll draws from, while the
- * browser is idle, so a reroll is likely to land on one already in the cache
- * instead of an empty frame. A few per roll, never the whole roster up front:
- * most visits roll a handful of times.
- *
- * Only a roll asks for more, or the pool appearing (after hydration, or when
- * portraits are turned on): the pool is read when that happens, so editing
- * the selection between rolls fetches nothing. An empty pool (portraits are
- * hidden) warms nothing.
+ * Fetches and decodes a portrait ahead of being shown, so it appears at once
+ * when it is. Idle time by default, or straight away with `{ now: true }`
+ * for one the visitor is about to ask for. Each portrait is warmed once per
+ * page load, and never once the page has drawn it; the browser's caches keep
+ * it after that. Returns a function that cancels the warm-up if it has not
+ * started.
  */
-export function useWarmPortraits(poolKeys: readonly string[], roll: number) {
-  const pool = useRef(poolKeys);
-  useEffect(() => {
-    pool.current = poolKeys;
-  });
-  const hasPool = poolKeys.length > 0;
-
-  useEffect(() => {
-    const candidates = pool.current.filter((key) => !warmed.has(key));
-    if (candidates.length === 0) return;
-    const warm = () => {
-      for (let i = 0; i < WARM_PER_ROLL && candidates.length > 0; i++) {
-        const [key] = candidates.splice(
-          Math.floor(Math.random() * candidates.length),
-          1,
-        );
-        warmPortrait(key);
-      }
-    };
-    if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(warm, { timeout: 3000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = setTimeout(warm, 1000);
-    return () => clearTimeout(id);
-    // hasPool only marks when to run; the pool itself is read from the ref.
-  }, [roll, hasPool]);
+export function warmPortrait(
+  heroKey: string,
+  { now = false }: { now?: boolean } = {},
+): () => void {
+  if (warmed.has(heroKey)) return () => {};
+  const warm = () => {
+    if (warmed.has(heroKey)) return;
+    warmed.add(heroKey);
+    const image = new Image();
+    image.decoding = "async";
+    image.src = heroPortraitSrc(heroKey);
+    // Decoding is what would otherwise happen as it is shown. A failure only
+    // means it is fetched again then.
+    image.decode().catch(() => warmed.delete(heroKey));
+  };
+  if (now) {
+    warm();
+    return () => {};
+  }
+  return whenIdle(warm);
 }

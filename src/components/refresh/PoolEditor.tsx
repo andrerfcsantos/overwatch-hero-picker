@@ -3,7 +3,7 @@
 import { memo } from "react";
 import { Hero, HeroRole } from "@/types/hero";
 import { ROLES, getHeroesByRole } from "@/data/heroes";
-import RoleSpriteIcon from "@/components/RoleSpriteIcon";
+import RoleIcon from "@/components/RoleIcon";
 import SpriteIcon from "@/components/SpriteIcon";
 import ui from "./ui.module.css";
 import styles from "./PoolEditor.module.css";
@@ -86,7 +86,7 @@ function PoolEditor({
                   // checkbox is expected to.
                   onChange={() => onSetRole(key, !all)}
                 />
-                <RoleSpriteIcon
+                <RoleIcon
                   roleKey={key}
                   alt=""
                   className={`${ui.roleIcon} ${styles.groupIcon}`}
@@ -179,7 +179,7 @@ export function PoolEditorSkeleton({
           <div className={styles.groupHead}>
             <span className={styles.roleCheck}>
               <span className={`${ui.check} ${placeholder.block}`} />
-              <RoleSpriteIcon
+              <RoleIcon
                 roleKey={key}
                 alt=""
                 className={`${ui.roleIcon} ${styles.groupIcon}`}

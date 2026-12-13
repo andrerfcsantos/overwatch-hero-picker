@@ -1,7 +1,8 @@
 /**
  * The PostHog SDK, as an {@link AnalyticsSink}. Only `instrumentation-client`
- * imports this, through a dynamic import once the page is idle, so the SDK
- * never weighs on first load and never loads at all on the overlay pages.
+ * imports this, through a dynamic import once the page has loaded and the
+ * browser is idle, so the SDK never weighs on first load. The overlay pages
+ * are not part of the site and never load it (see lib/analyticsBeacon).
  *
  * The slim build halves the SDK's share of JS, but it ships an empty
  * extension registry — anything not listed in `__extensionClasses` below is
@@ -20,6 +21,7 @@ import {
   designForPage,
   isStacklessThirdPartyException,
   scrubSecrets,
+  settleQueuedTitle,
 } from "@/lib/analytics";
 
 export function initPosthog(projectToken: string, host: string): AnalyticsSink {
@@ -58,6 +60,7 @@ export function initPosthog(projectToken: string, host: string): AnalyticsSink {
     before_send: (event) => {
       if (!event) return null;
       if (isStacklessThirdPartyException(event)) return null;
+      settleQueuedTitle(event);
       scrubSecrets(event.properties);
       scrubSecrets(event.properties?.$set);
       scrubSecrets(event.properties?.$set_once);

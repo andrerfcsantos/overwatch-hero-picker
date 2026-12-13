@@ -1,0 +1,98 @@
+/* The page-wide styles the companion relies on: the subset of the site's
+   globals.css, refresh.css and Tailwind's preflight that reaches it, and the
+   font faces it draws with. Everything about the page itself is in
+   companion.module.css. */
+
+@font-face {
+  font-family: "Big Noodle Titling";
+  src:
+    local("Big Noodle Titling"),
+    url("/assets/fonts/big_noodle_titling-webfont.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Config";
+  src: url("/assets/fonts/ConfigCondensedRegular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Config";
+  src: url("/assets/fonts/ConfigCondensedMedium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Config";
+  src: url("/assets/fonts/ConfigCondensedSemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+}
+
+html {
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  /* The page's own colour, for the strip a phone shows past its edges. */
+  background: #0f1923;
+}
+
+html.refresh {
+  background: #1b2632;
+}
+
+body {
+  font-family: "Big Noodle Titling", Arial, Helvetica, sans-serif;
+  color: white;
+}
+
+h1 {
+  font-size: 1.6rem;
+  font-weight: 500;
+  line-height: 1.2;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+p {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  font-family: "Config", Arial, Helvetica, sans-serif;
+}
+
+strong {
+  font-weight: bolder;
+}
+
+img,
+svg {
+  display: block;
+  vertical-align: middle;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background-color: transparent;
+}

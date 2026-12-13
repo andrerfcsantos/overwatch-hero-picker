@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useDesign } from "@/context/DesignContext";
+import BmcLogo, { BmcLogoDefs } from "./BmcLogo";
 import DiscordIcon from "./DiscordIcon";
 import styles from "./Navbar.module.css";
 
@@ -99,6 +100,9 @@ export default function Navbar() {
 
   return (
     <>
+      {/* Every page has the navbar, so the logo's symbol lives here, outside
+          the parts CSS hides at some widths. */}
+      <BmcLogoDefs />
       <div
         className={styles.backdrop}
         data-open={isOpen}
@@ -124,6 +128,9 @@ export default function Navbar() {
               alt="Hero Picker logo"
               width={225}
               height={96}
+              // Preloaded by the layout: next/image would otherwise mark it
+              // lazy, and the browser hold it back until layout.
+              loading="eager"
             />
             <span className="truncate text-[1.25rem] min-[22.5rem]:text-[1.5rem] text-white">
               Overwatch Hero Picker
@@ -182,13 +189,7 @@ export default function Navbar() {
             rel="noopener noreferrer"
             className="nav-link"
           >
-            <Image
-              className="h-[1.5em] w-auto"
-              src="/assets/imgs/navbar/bmc.svg"
-              alt="Buy Me a Coffee"
-              width={150}
-              height={42}
-            />
+            <BmcLogo className="h-[1.5em] w-auto" title="Buy Me a Coffee" />
           </a>
         </div>
 
@@ -277,13 +278,7 @@ export default function Navbar() {
                 className={styles.tile}
                 onClick={closeMenu}
               >
-                <Image
-                  className="h-[1.4em] w-auto"
-                  src="/assets/imgs/navbar/bmc.svg"
-                  alt="Buy Me a Coffee"
-                  width={150}
-                  height={42}
-                />
+                <BmcLogo className="h-[1.4em] w-auto" title="Buy Me a Coffee" />
               </a>
             </li>
             <li className={styles.wide} style={order(6)}>

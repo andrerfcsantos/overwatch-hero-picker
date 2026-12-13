@@ -1,5 +1,5 @@
-import { ROLE_SPRITE, roleSpritePositions } from "@/data/spriteMap";
 import { heroPortraitSrc } from "@/lib/portraits";
+import { roleIconSvg } from "@/lib/roleIcons";
 import { Hero } from "@/types/hero";
 
 /**
@@ -35,20 +35,6 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ESCAPES[char]);
 }
 
-function roleIconHtml(role: string, className: string): string {
-  const pos = roleSpritePositions[role.toLowerCase()];
-  if (!pos) return "";
-  const x =
-    ROLE_SPRITE.columns <= 1 ? 0 : (pos.col / (ROLE_SPRITE.columns - 1)) * 100;
-  const style = [
-    `background-image:url(${ROLE_SPRITE.src})`,
-    `background-position:${x}% 0%`,
-    `background-size:${ROLE_SPRITE.columns * 100}% 100%`,
-    "background-repeat:no-repeat",
-  ].join(";");
-  return `<span role="img" aria-label="${escapeHtml(role)}" class="${className}" style="${style}"></span>`;
-}
-
 export function overlayCardHtml(
   { hero, perks, showPortrait, refresh }: OverlayCardData,
   classes: OverlayCardClasses,
@@ -70,7 +56,7 @@ export function overlayCardHtml(
     portrait +
     `<div class="${classes.text}">` +
     `<span class="${classes.label}">Random hero</span>` +
-    `<span class="${classes.name}">${roleIconHtml(hero.role, classes.roleIcon)}${escapeHtml(hero.name)}</span>` +
+    `<span class="${classes.name}">${roleIconSvg(hero.role, classes.roleIcon, escapeHtml(hero.role))}${escapeHtml(hero.name)}</span>` +
     perkList +
     `</div></div>`
   );

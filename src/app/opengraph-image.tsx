@@ -62,7 +62,7 @@ const heroKeys = [
 
 function getLogoDataUrl(): string {
   const buf = fs.readFileSync(
-    path.join(process.cwd(), "public/assets/imgs/logo/hp-logo.png"),
+    path.join(process.cwd(), "images/logo/hp-logo.png"),
   );
   return `data:image/png;base64,${buf.toString("base64")}`;
 }

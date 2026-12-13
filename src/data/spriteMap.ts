@@ -6,12 +6,6 @@ export const ICON_SPRITE = {
   rows: 6,
 } as const;
 
-export const ROLE_SPRITE = {
-  src: "/assets/imgs/sprites/role-icons.8561820fe4.webp",
-  columns: 3,
-  rows: 1,
-} as const;
-
 export const spritePositions: Record<string, { col: number; row: number }> = {
   ana: { col: 0, row: 0 },
   anran: { col: 1, row: 0 },
@@ -69,10 +63,3 @@ export const spritePositions: Record<string, { col: number; row: number }> = {
   zarya: { col: 3, row: 5 },
   zenyatta: { col: 4, row: 5 },
 };
-
-export const roleSpritePositions: Record<string, { col: number; row: number }> =
-  {
-    tank: { col: 0, row: 0 },
-    damage: { col: 1, row: 0 },
-    support: { col: 2, row: 0 },
-  };

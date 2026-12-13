@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { ROLES } from "@/data/heroes";
 import { SHARED_HERO_ERRORS, type SharedHero } from "@/hooks/useSharedHero";
-import RoleSpriteIcon from "@/components/RoleSpriteIcon";
+import RoleIcon from "@/components/RoleIcon";
 import ShareButton from "@/components/ShareButton";
 import HeroPortrait from "@/components/HeroPortrait";
 import SpriteIcon from "@/components/SpriteIcon";
@@ -141,7 +141,7 @@ export default function SharedHeroRefresh({ shared }: { shared: SharedHero }) {
                   {hero.name}
                 </p>
                 <div className={styles.role}>
-                  <RoleSpriteIcon
+                  <RoleIcon
                     roleKey={hero.role}
                     alt=""
                     className={ui.roleIcon}
@@ -270,7 +270,7 @@ export default function SharedHeroRefresh({ shared }: { shared: SharedHero }) {
               aria-label={group.label}
             >
               <h3 className={styles.groupTitle}>
-                <RoleSpriteIcon
+                <RoleIcon
                   roleKey={group.key}
                   alt=""
                   className={`${ui.roleIcon} ${styles.groupIcon}`}

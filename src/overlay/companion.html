@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0f1923" />
+    <title>Stream companion | Overwatch Hero Picker</title>
+    <meta
+      name="description"
+      content="See the hero your stream overlay just rolled, live, on your phone or a second screen."
+    />
+    <!-- Every link is a private room. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" type="image/x-icon" />
+    <!-- Both designs draw with these two; the new design's other weights are
+         preloaded by the script when the link asks for it (see fonts.ts). -->
+    <link
+      rel="preload"
+      href="/assets/fonts/big_noodle_titling-webfont.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/assets/fonts/ConfigCondensedRegular.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <script type="module" src="./companion.ts"></script>
+  </head>
+  <body>
+    <main id="companion"></main>
+  </body>
+</html>

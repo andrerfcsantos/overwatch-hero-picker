@@ -3,6 +3,8 @@
 import type { Picker } from "@/hooks/usePicker";
 import ClassicDesignNotice from "@/components/ClassicDesignNotice";
 import PickerContent from "@/components/PickerContent";
+// The classic design's global styles, fetched with this view only.
+import "@/components/classic.css";
 
 /**
  * The random hero page in the classic design. Its own module so the page can

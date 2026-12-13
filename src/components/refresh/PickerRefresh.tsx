@@ -3,7 +3,7 @@
 import { useMemo, useRef } from "react";
 import { ROLES } from "@/data/heroes";
 import type { Picker } from "@/hooks/usePicker";
-import RoleSpriteIcon from "@/components/RoleSpriteIcon";
+import RoleIcon from "@/components/RoleIcon";
 import ShareButton from "@/components/ShareButton";
 import SharedPresetNotice from "@/components/SharedPresetNotice";
 import HeroPortrait from "@/components/HeroPortrait";
@@ -111,7 +111,7 @@ export default function PickerRefresh({ picker }: { picker: Picker }) {
               {selectedHero.name}
             </p>
             <div className={styles.role}>
-              <RoleSpriteIcon
+              <RoleIcon
                 roleKey={selectedHero.role}
                 alt=""
                 className={ui.roleIcon}

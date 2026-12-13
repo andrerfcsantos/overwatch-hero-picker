@@ -18,7 +18,7 @@ import { buildDefaultPresets } from "@/lib/presets/defaults";
 import { presetShareUrl } from "@/lib/presets/share";
 import { SavedPreset, shortcutForIndex } from "@/lib/presets/types";
 import { HeroRole } from "@/types/hero";
-import RoleSpriteIcon from "@/components/RoleSpriteIcon";
+import RoleIcon from "@/components/RoleIcon";
 import SpriteIcon from "@/components/SpriteIcon";
 import PoolEditor from "./PoolEditor";
 import TipButton from "./TipButton";
@@ -87,7 +87,7 @@ function Roster({ preset }: { preset: SavedPreset }) {
         return (
           <li key={key} className={styles.rosterRole}>
             <span className={styles.rosterCount}>
-              <RoleSpriteIcon roleKey={key} alt="" className={ui.roleIcon} />
+              <RoleIcon roleKey={key} alt="" className={ui.roleIcon} />
               <span className={ui.vh}>{label}: </span>
               {all ? `All ${heroes.length}` : members.length}
               {most && ", all but"}

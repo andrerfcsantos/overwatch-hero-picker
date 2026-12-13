@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ROLES, getAllHeroes } from "@/data/heroes";
 import { SHARED_SQUAD_ERRORS, type SharedSquad } from "@/hooks/useSharedSquad";
 import { perksFromIndices } from "@/lib/heroService";
-import RoleSpriteIcon from "@/components/RoleSpriteIcon";
+import RoleIcon from "@/components/RoleIcon";
 import ShareButton from "@/components/ShareButton";
 import SpriteIcon from "@/components/SpriteIcon";
 import FeedbackBanner from "./FeedbackBanner";
@@ -229,7 +229,7 @@ export default function SharedSquadRefresh({
                       {player.hero.name}
                     </span>
                     <span className={styles.role}>
-                      <RoleSpriteIcon
+                      <RoleIcon
                         roleKey={player.hero.role}
                         alt=""
                         className={ui.roleIcon}

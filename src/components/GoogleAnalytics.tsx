@@ -3,11 +3,12 @@ import Script from "next/script";
 const MEASUREMENT_ID = "G-JLMCGX0Z78";
 
 /**
- * Google Analytics (gtag). Rendered by SiteChrome on regular pages only: its
- * automatic page view sends the full page URL, and the overlay and companion
- * links carry room keys that must not leave the browser. PostHog redacts them
- * in `before_send`; gtag has no equivalent hook, so it is simply not loaded
- * there.
+ * Google Analytics (gtag), rendered by SiteChrome on every page of the site.
+ * Never on the overlay or its companion, which are built apart from the site
+ * (vite.overlay.config.ts) and must keep it that way: gtag's automatic page
+ * view sends the full page URL, and their links carry room keys that must not
+ * leave the browser. PostHog redacts them in `before_send`; gtag has no
+ * equivalent hook.
  */
 export default function GoogleAnalytics() {
   return (

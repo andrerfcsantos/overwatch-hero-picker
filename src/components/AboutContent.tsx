@@ -1,4 +1,4 @@
-import Image from "next/image";
+import BmcLogo from "./BmcLogo";
 
 /**
  * The about page in the classic design. The page renders this next to the new
@@ -94,13 +94,8 @@ export default function AboutContent() {
         target="_blank"
         rel="noopener noreferrer"
       >
-        <Image
-          className="w-[20em]"
-          src="/assets/imgs/navbar/bmc.svg"
-          alt="Buy Me a Coffee"
-          width={320}
-          height={90}
-        />
+        {/* The navbar draws its symbol on every page. */}
+        <BmcLogo className="w-[20em] h-auto" title="Buy Me a Coffee" />
       </a>
 
       <h2 className="text-[rgb(248,158,74)] text-start">Contact me</h2>

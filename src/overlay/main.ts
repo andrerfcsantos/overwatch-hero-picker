@@ -5,7 +5,8 @@
  * every CPU cycle, and the recommended setup reloads it, bypassing the cache,
  * on every roll. So it is built on its own (vite.overlay.config.ts) without
  * React, Next.js or the PostHog SDK: about 1% of the site's JavaScript, and
- * nothing left running between rolls. It shares every rule with the site
+ * nothing left running between rolls. Its CSS and JS are inlined into the
+ * HTML, so each of those reloads is one request before the portrait. It shares every rule with the site
  * through lib/: the link format, the hero pool, the card's markup and CSS.
  *
  * Overwatch has keyboard focus while the streamer plays, so the page cannot
@@ -28,6 +29,7 @@
  * entrance on show, so rerolling works, just less smoothly.
  */
 import "./overlay.css";
+import { preloadRefreshFonts } from "./fonts";
 import styles from "@/components/OverlayContent.module.css";
 import { getAllHeroes } from "@/data/heroes";
 import {
@@ -88,6 +90,7 @@ if (!(root instanceof HTMLElement)) throw new Error("#overlay is missing");
 const config = readOverlayConfig(window.location.search);
 const inObs = "obsstudio" in window;
 
+if (config.design === "refresh") preloadRefreshFonts();
 root.className = `${styles.root} ${config.design === "refresh" ? styles.refresh : ""}`;
 root.style.setProperty("--overlay-scale", String(config.scale));
 

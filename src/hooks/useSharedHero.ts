@@ -4,11 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { heroPoolProps, track } from "@/lib/analytics";
 import { PerkPick } from "@/types/hero";
 import { getAllHeroes } from "@/data/heroes";
-import {
-  perksFromIndices,
-  randomHero,
-  randomPerkIndices,
-} from "@/lib/heroService";
+import { perksFromIndices, randomPerkIndices } from "@/lib/heroService";
 import { ShareErrorReason } from "@/lib/share/binary";
 import { tryDecodeShare } from "@/lib/share/codec";
 import { PickerPreset } from "@/lib/share/types";
@@ -19,7 +15,8 @@ import {
   sharePath,
   shareUrl,
 } from "@/lib/share/urls";
-import { useWarmPortraits, warmPortrait } from "@/components/HeroPortrait";
+import { warmPortrait } from "@/components/HeroPortrait";
+import { useRollAhead } from "@/hooks/useRollAhead";
 
 const heroByKey = new Map(getAllHeroes().map((hero) => [hero.key, hero]));
 
@@ -34,8 +31,6 @@ type ViewState =
       /** True once the visitor has rolled for themselves. */
       ownRoll: boolean;
     };
-
-const NO_KEYS: string[] = [];
 
 /**
  * A shared roll: the hero somebody sent, the pool and settings it came from,
@@ -115,12 +110,21 @@ export function useSharedHero() {
     [],
   );
 
+  // The next reroll is drawn while this roll is on screen, and its portrait
+  // fetched ahead (see useRollAhead).
+  const showPortrait = view.status === "ready" && view.picker.showPortrait;
+  const sentKey = view.status === "ready" ? view.heroKey : null;
+  const nextRoll = useRollAhead(
+    pool,
+    sentKey,
+    view.status === "ready" && view.picker.nonRepeating,
+    { warm: showPortrait, round: heroRolls },
+  );
+
   const handleReroll = useCallback(() => {
-    if (view.status !== "ready" || pool.length === 0) return;
-    const hero = randomHero(pool, {
-      preventRepeat: view.picker.nonRepeating,
-      previousHeroKey: view.heroKey ?? "",
-    });
+    if (view.status !== "ready") return;
+    const hero = nextRoll();
+    if (!hero) return;
     publish(
       view.picker,
       hero.key,
@@ -135,7 +139,7 @@ export function useSharedHero() {
       perks_enabled: view.picker.showPerks,
       ...heroPoolProps(pool),
     });
-  }, [view, pool, publish]);
+  }, [view, pool, publish, nextRoll]);
 
   const handleRerollPerks = useCallback(() => {
     if (view.status !== "ready" || !view.heroKey) return;
@@ -151,17 +155,12 @@ export function useSharedHero() {
   }, [view, publish]);
 
   // The hero sent is fetched as soon as the link is read, so a sealed roll
-  // turns over onto its picture rather than an empty frame. Then, after each
-  // roll, a few from the pool a reroll draws from (see useWarmPortraits).
-  const showPortrait = view.status === "ready" && view.picker.showPortrait;
-  const sentKey = view.status === "ready" ? view.heroKey : null;
+  // turns over onto its picture rather than an empty frame.
   useEffect(() => {
     if (showPortrait && sentKey && heroByKey.has(sentKey)) {
-      warmPortrait(sentKey);
+      warmPortrait(sentKey, { now: true });
     }
   }, [showPortrait, sentKey]);
-  const poolKeys = useMemo(() => pool.map((hero) => hero.key), [pool]);
-  useWarmPortraits(showPortrait ? poolKeys : NO_KEYS, heroRolls);
 
   if (view.status !== "ready") return view;
 
