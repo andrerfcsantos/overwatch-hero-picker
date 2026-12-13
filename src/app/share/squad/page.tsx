@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SharedSquadContent from "@/components/SharedSquadContent";
+import { preloadHeroSprites } from "@/lib/preloads";
 
 const title = "Someone randomized a squad for you";
 const description =
@@ -22,5 +23,6 @@ export const metadata: Metadata = {
 };
 
 export default function SharedSquadPage() {
+  preloadHeroSprites();
   return <SharedSquadContent />;
 }

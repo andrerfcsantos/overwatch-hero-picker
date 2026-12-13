@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import PresetsPage from "@/components/PresetsPage";
+import { preloadHeroSprites } from "@/lib/preloads";
 
 export const metadata: Metadata = {
   title: { absolute: "Manage Presets | Overwatch Hero Picker" },
@@ -11,5 +12,6 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
+  preloadHeroSprites();
   return <PresetsPage />;
 }

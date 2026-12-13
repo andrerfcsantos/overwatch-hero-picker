@@ -6,7 +6,7 @@ import GoogleAnalytics from "@/components/GoogleAnalytics";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import KeyboardShortcutHint from "@/components/KeyboardShortcutHint";
-import { ICON_SPRITE, PORTRAIT_SPRITE, ROLE_SPRITE } from "@/data/spriteMap";
+import { preload } from "react-dom";
 import { DESIGN_BOOT_SCRIPT } from "@/lib/design";
 
 export const metadata: Metadata = {
@@ -36,6 +36,16 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Through React rather than <link> tags, which React 19 hoisted and also
+  // left in place, so every one was in the HTML twice. Assets only some pages
+  // draw are preloaded by those pages (see lib/preloads).
+  preload("/assets/imgs/logo/hp-logo.webp", { as: "image" });
+  preload("/assets/fonts/big_noodle_titling-webfont.woff2", {
+    as: "font",
+    type: "font/woff2",
+    crossOrigin: "anonymous",
+  });
+
   return (
     // The boot script below sets data-design before React hydrates, which
     // React would otherwise report as a mismatch on this one element.
@@ -46,23 +56,6 @@ export default function RootLayout({
           id="design-boot"
           dangerouslySetInnerHTML={{ __html: DESIGN_BOOT_SCRIPT }}
         />
-
-        {/* Preload critical navbar image */}
-        <link rel="preload" as="image" href="/assets/imgs/logo/hp-logo.webp" />
-
-        {/* Preload font */}
-        <link
-          rel="preload"
-          href="/assets/fonts/big_noodle_titling-webfont.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-
-        {/* Preload sprite sheets */}
-        <link rel="preload" as="image" href={ICON_SPRITE.src} />
-        <link rel="preload" as="image" href={PORTRAIT_SPRITE.src} />
-        <link rel="preload" as="image" href={ROLE_SPRITE.src} />
       </head>
       <body>
         <SiteChrome

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import SquadPage from "@/components/SquadPage";
+import { preloadHeroSprites } from "@/lib/preloads";
 
 export const metadata: Metadata = {
   title: "Squad Generator | Overwatch Hero Picker",
@@ -20,5 +21,6 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
+  preloadHeroSprites();
   return <SquadPage />;
 }
