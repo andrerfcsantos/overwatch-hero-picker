@@ -1,8 +1,12 @@
 # https://developers.cloudflare.com/workers/static-assets/headers
+# Rules whose paths overlap get their headers merged, so keep the paths below
+# disjoint for each header: no catch-all rule, and folders named rather than
+# /assets/*. (The overlay's Referrer-Policy overlaps only Cache-Control rules.)
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
 
-# The stream overlay's JS and CSS (vite.overlay.config.ts), hashed by Vite.
+# Files the stream overlay's build would emit (vite.overlay.config.ts), hashed
+# by Vite. Its pages inline their CSS and JS today, so nothing is here yet.
 /_overlay/*
   Cache-Control: public,max-age=31536000,immutable
 
@@ -12,11 +16,9 @@
   Cache-Control: public,max-age=31536000,immutable
 
 # Everything else under /assets keeps its name across deploys: fonts,
-# portraits, icons, logos. A week fresh, then a month of serving the cached
-# copy while it revalidates in the background, instead of a round trip per
-# file on every visit. Cloudflare merges the headers of every rule a path
-# matches, so these name their folders rather than /assets/*, which would
-# also match the sprites above.
+# portraits, logos. A week fresh, then a month of serving the cached copy
+# while it revalidates in the background, instead of a round trip per file on
+# every visit.
 /assets/fonts/*
   Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
 
@@ -26,8 +28,78 @@
 /assets/imgs/logo/*
   Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
 
-/assets/imgs/navbar/*
+/assets/imgs/favicon.png
   Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
+
+# Icons and the web app manifest keep their names and change only with the
+# branding (scripts/generate-logos.mts). The pages ask for the icons with a
+# hash of their content in the query, which these rules ignore, as they match
+# the path alone. A day fresh, then a week served while it revalidates,
+# rather than a round trip for each on every visit.
+/favicon.ico
+  Cache-Control: public,max-age=86400,stale-while-revalidate=604800
+/icon.png
+  Cache-Control: public,max-age=86400,stale-while-revalidate=604800
+/apple-icon.png
+  Cache-Control: public,max-age=86400,stale-while-revalidate=604800
+/manifest.webmanifest
+  Cache-Control: public,max-age=86400,stale-while-revalidate=604800
+
+# The pages are always revalidated (a 304 when nothing changed), never served
+# from cache unchecked. Each deploy replaces the site's hashed scripts under
+# /_next/static, and the old ones are gone with it: a page kept from before a
+# deploy would point at scripts that no longer exist and never come to life.
+# The overlay and its companion have no such scripts (their CSS and JS are in
+# the HTML), but a link copied from the site just after a deploy may hold
+# heroes an overlay kept from before it does not know, and OBS would show an
+# error on stream. This is also the platform's default; it is written out so
+# no one shortens it by accident.
+#
+# Workers serves each page without its .html and redirects the .html spelling
+# there, so both are listed. Rules match the requested path, not the file
+# served, so a miss answered with the 404 page keeps the platform default.
+/
+  Cache-Control: public,max-age=0,must-revalidate
+/index.html
+  Cache-Control: public,max-age=0,must-revalidate
+/about
+  Cache-Control: public,max-age=0,must-revalidate
+/about.html
+  Cache-Control: public,max-age=0,must-revalidate
+/squad
+  Cache-Control: public,max-age=0,must-revalidate
+/squad.html
+  Cache-Control: public,max-age=0,must-revalidate
+/presets
+  Cache-Control: public,max-age=0,must-revalidate
+/presets.html
+  Cache-Control: public,max-age=0,must-revalidate
+/share/hero
+  Cache-Control: public,max-age=0,must-revalidate
+/share/hero.html
+  Cache-Control: public,max-age=0,must-revalidate
+/share/squad
+  Cache-Control: public,max-age=0,must-revalidate
+/share/squad.html
+  Cache-Control: public,max-age=0,must-revalidate
+/overlay
+  Cache-Control: public,max-age=0,must-revalidate
+/overlay.html
+  Cache-Control: public,max-age=0,must-revalidate
+/overlay/companion
+  Cache-Control: public,max-age=0,must-revalidate
+/overlay/companion.html
+  Cache-Control: public,max-age=0,must-revalidate
+
+# The overlay's and companion's links carry room keys (and the overlay's a
+# share payload), and with the default policy a page opened from one would
+# get the whole URL as its referrer, for its analytics to send on. Only the
+# origin is passed on. /overlay/* also covers a mistyped link under it. The
+# site's own pages set the same policy in their HTML (app/layout).
+/overlay
+  Referrer-Policy: strict-origin
+/overlay/*
+  Referrer-Policy: strict-origin
 
 # Next's metadata image routes emit extensionless files, so static-asset
 # serving can't infer their MIME type. Set it explicitly or social scrapers

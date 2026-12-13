@@ -10,6 +10,8 @@ import { buildDefaultPresets } from "@/lib/presets/defaults";
 import { presetShareUrl } from "@/lib/presets/share";
 import { SavedPreset, shortcutForIndex } from "@/lib/presets/types";
 import PresetNameField from "./PresetNameField";
+// The classic design's global styles, fetched with this view only.
+import "./classic.css";
 
 const allHeroes = getAllHeroes();
 const heroesByKey = new Map(allHeroes.map((hero) => [hero.key, hero]));

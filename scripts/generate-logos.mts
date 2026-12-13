@@ -154,8 +154,14 @@ await fs.mkdir(LOGO_DIR, { recursive: true });
 
 // Navbar logo: drawn 2em (32px) tall, rendered at 3x for high-DPI screens.
 await webp(byHeight(wordmark, 96), path.join(LOGO_DIR, "hp-logo.webp"));
-// Social cards: satori (next/og) cannot decode WebP, so this one is PNG.
-await png(byHeight(wordmark, 240), path.join(LOGO_DIR, "hp-logo.png"));
+// Social cards: satori (next/og) cannot decode WebP, so this one is PNG. Only
+// the build reads it (src/app/opengraph-image.tsx and twitter-image.tsx), so
+// it stays out of public/ and the deploy.
+await fs.mkdir(path.join(ROOT, "images", "logo"), { recursive: true });
+await png(
+  byHeight(wordmark, 240),
+  path.join(ROOT, "images", "logo", "hp-logo.png"),
+);
 
 const ico = await favicon(wordmark);
 await writeIco(path.join(APP_DIR, "favicon.ico"), ico);

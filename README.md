@@ -47,24 +47,36 @@ same major so the types match what actually runs.
   - `npm run build` to generate a production build
   - `npm run start` to serve the production build on localhost
 
-### The stream overlay page
+### The stream overlay and companion pages
 
 `/overlay` runs inside OBS for hours beside a game, and the recommended setup
-reloads it on every roll, so it is not a Next.js page: it is plain TypeScript
-in [`src/overlay`](src/overlay), built by Vite with
+reloads it on every roll, bypassing the cache; `/overlay/companion` sits open
+on a phone or second screen for a whole stream. Neither is a Next.js page:
+both are plain TypeScript in [`src/overlay`](src/overlay), built by Vite with
 [`vite.overlay.config.ts`](vite.overlay.config.ts) into the same `out/`
-export (`out/overlay.html` and hashed files in `out/_overlay/`). It shares
-everything else with the site through `src/lib`, including the card's markup
-(`src/lib/overlayCard.ts`), which the setup panel's preview renders too.
+export, as `out/overlay.html` and `out/overlay/companion.html`. Each is a
+single file with its CSS and JS inline, so a reload is one request before the
+hero's portrait. They share everything else with the site through `src/lib`,
+including the card's markup (`src/lib/overlayCard.ts`), which the setup
+panel's preview renders too.
 
-- `npm run build` runs `next build` and then the overlay build. The overlay
-  build must come second, because `next build` empties `out/`.
-- `next dev` has no `/overlay` page. To work on the overlay, run
-  `npm run dev` (port 3000) and `npm run overlay:dev` (port 3001) together,
-  then open the site on **port 3001**: it serves `/overlay` itself and passes
-  every other request to Next.js, so the setup panel's overlay links work.
-- The overlay and companion pages never load the PostHog SDK; their few events
-  go out as single beacons (`src/lib/analyticsBeacon.ts`).
+- `npm run build` runs `next build` and then the overlay build, which builds
+  each page in its own Vite run (`OVERLAY_PAGE` names it), so neither shares a
+  chunk the other would need. The overlay build must come second, because
+  `next build` empties `out/`.
+- `next dev` has neither page. To work on them, run `npm run dev` (port 3000)
+  and `npm run overlay:dev` (port 3001) together, then open the site on
+  **port 3001**: it serves `/overlay` and `/overlay/companion` itself and
+  passes every other request to Next.js, so the setup panel's links work.
+- The overlay and companion pages never load the PostHog SDK or Google
+  Analytics; their few events go out as single beacons
+  (`src/lib/analyticsBeacon.ts`).
+
+### Fonts
+
+The fonts in `public/assets/fonts` are cut down from the full ones in
+`fonts/` to the characters and features the site uses, by
+`bash scripts/subset-fonts.sh` (see the script before adding a character).
 
 ## The two designs
 

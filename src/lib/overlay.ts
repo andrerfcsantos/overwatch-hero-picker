@@ -15,6 +15,7 @@ import {
   isRoomSecret,
 } from "@/lib/rooms/protocol";
 import { Hero } from "@/types/hero";
+import { OVERLAY_PATH } from "@/lib/overlayPath";
 
 /**
  * The stream overlay is a page streamers add to OBS as a Browser Source. OBS
@@ -22,7 +23,7 @@ import { Hero } from "@/types/hero";
  * streamer's normal browser — so its filters and options travel in its URL
  * instead of being read from the picker's saved settings.
  */
-export const OVERLAY_PATH = "/overlay";
+export { OVERLAY_PATH };
 
 /** Page that shows the overlay's hero on another screen, live. */
 export const COMPANION_PATH = "/overlay/companion";

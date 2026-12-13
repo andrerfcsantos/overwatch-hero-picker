@@ -4,7 +4,7 @@ import { track } from "@/lib/analytics";
 import { HeroRole } from "@/types/hero";
 import { useHeroes } from "@/context/HeroContext";
 import HeroCard from "./HeroCard";
-import RoleSpriteIcon from "./RoleSpriteIcon";
+import RoleIcon from "./RoleIcon";
 
 interface RoleSectionProps {
   heroRole: HeroRole;
@@ -22,7 +22,7 @@ export default function RoleSection({
   return (
     <>
       <div className="flex flex-row items-center">
-        <RoleSpriteIcon
+        <RoleIcon
           className="h-[2em] aspect-[175/150]"
           roleKey={role}
           alt={`${roleName} role icon`}

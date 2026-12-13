@@ -2,13 +2,14 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "overwatch-hero-picker",
   "compatibility_date": "2026-08-08",
-  // The stream overlay is built apart from Next.js (vite.overlay.config.ts)
-  // into the same out/ directory; `npm run build` does both. This is the
-  // safety net for a deploy whose build ran `next build` alone (without it,
-  // /overlay would 404 for every streamer), or no build at all (the overlay
-  // build alone would make an out/ holding nothing but the overlay).
+  // The stream overlay and its companion are built apart from Next.js
+  // (vite.overlay.config.ts) into the same out/ directory; `npm run build`
+  // does both. This is the safety net for a deploy whose build ran `next
+  // build` alone (without it, /overlay and /overlay/companion would 404 for
+  // every streamer), or no build at all (the overlay build alone would make
+  // an out/ holding nothing but the two pages).
   "build": {
-    "command": "if [ ! -f out/index.html ]; then npm run build; elif [ ! -f out/overlay.html ]; then npm run overlay:build; fi",
+    "command": "if [ ! -f out/index.html ]; then npm run build; elif [ ! -f out/overlay.html ] || [ ! -f out/overlay/companion.html ]; then npm run overlay:build; fi",
   },
   "assets": {
     "directory": "out",

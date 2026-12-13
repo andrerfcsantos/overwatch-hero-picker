@@ -3,6 +3,8 @@
 import type { Squad } from "@/hooks/useSquad";
 import ClassicDesignNotice from "@/components/ClassicDesignNotice";
 import SquadContent from "@/components/SquadContent";
+// The classic design's global styles, fetched with this view only.
+import "@/components/classic.css";
 
 /**
  * The squad generator in the classic design. Its own module so the page can

@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "next build && npm run overlay:build",
-    "overlay:build": "vp build -c vite.overlay.config.ts",
+    "overlay:build": "vp build -c vite.overlay.config.ts && OVERLAY_PAGE=companion vp build -c vite.overlay.config.ts",
     "overlay:dev": "vp dev -c vite.overlay.config.ts --port 3001",
     "dev": "next dev",
     "start": "next start",

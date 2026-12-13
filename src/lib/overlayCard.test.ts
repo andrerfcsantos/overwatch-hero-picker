@@ -23,6 +23,9 @@ describe("overlayCardHtml", () => {
     );
     expect(html).toContain("Lúcio</span>");
     expect(html).not.toContain("c-perks");
+    // The role icon is drawn inline: the portrait is the card's one fetch.
+    expect(html).toContain("<svg");
+    expect(html).not.toContain("url(");
   });
 
   test("leaves the portrait out when the link says so", () => {

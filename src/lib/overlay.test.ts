@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
 import { getAllHeroes } from "@/data/heroes";
+import { isOverlayPath, mayCarryRoomKeys } from "@/lib/overlayPath";
 import {
   controlKeyFor,
   generateRoomSecret,
@@ -482,5 +483,54 @@ describe("nextOverlayHero", () => {
       undefined,
     );
     expect(["ana", "mercy"]).toContain(hero.key);
+  });
+});
+
+describe("isOverlayPath", () => {
+  test("covers the overlay, its companion and anything mistyped under them", () => {
+    for (const path of [
+      "/overlay",
+      "/overlay/",
+      "/overlay/companion",
+      "/overlay/companio",
+    ]) {
+      expect(isOverlayPath(path)).toBe(true);
+    }
+  });
+
+  test("leaves the site's own pages alone", () => {
+    for (const path of ["/", "/squad", "/overlayish", "/share/hero"]) {
+      expect(isOverlayPath(path)).toBe(false);
+    }
+  });
+});
+
+describe("mayCarryRoomKeys", () => {
+  test("any path under /overlay, whatever its query", () => {
+    expect(mayCarryRoomKeys("/overlay", "")).toBe(true);
+    expect(mayCarryRoomKeys("/overlay/companion", "?d=x")).toBe(true);
+  });
+
+  test("a mistyped overlay or companion link elsewhere, by its room keys", () => {
+    for (const [path, search] of [
+      ["/overaly/companion", "?view=v&control=c"],
+      ["/overlya", "?d=x&room=r"],
+      ["/", "?control=c"],
+      // Names are read decoded, as the pages read them.
+      ["/companion", "?%76iew=v"],
+    ]) {
+      expect(mayCarryRoomKeys(path, search)).toBe(true);
+    }
+  });
+
+  test("leaves the site's own pages alone, share links included", () => {
+    for (const [path, search] of [
+      ["/", ""],
+      ["/share/hero", "?d=abc"],
+      ["/squad", "?d=abc&design=refresh"],
+      ["/overlayish", "?viewer=1"],
+    ]) {
+      expect(mayCarryRoomKeys(path, search)).toBe(false);
+    }
   });
 });

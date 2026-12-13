@@ -6,7 +6,7 @@ import HeroFilterPanel from "@/components/HeroFilterPanel";
 import ShareButton from "@/components/ShareButton";
 import SharedPresetNotice from "@/components/SharedPresetNotice";
 import HeroPortrait from "@/components/HeroPortrait";
-import RoleSpriteIcon from "@/components/RoleSpriteIcon";
+import RoleIcon from "@/components/RoleIcon";
 
 /** The classic design of the random hero page. Its behaviour is `usePicker`. */
 export default function PickerContent({ picker }: { picker: Picker }) {
@@ -138,7 +138,7 @@ export default function PickerContent({ picker }: { picker: Picker }) {
                 key={`hero-name-${heroCount}`}
                 className="hero-name-animate result-hero-name"
               >
-                <RoleSpriteIcon
+                <RoleIcon
                   roleKey={selectedHero.role}
                   alt={selectedHero.role}
                   className="w-8 h-8"

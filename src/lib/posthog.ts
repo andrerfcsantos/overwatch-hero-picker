@@ -1,7 +1,8 @@
 /**
  * The PostHog SDK, as an {@link AnalyticsSink}. Only `instrumentation-client`
- * imports this, through a dynamic import once the page is idle, so the SDK
- * never weighs on first load and never loads at all on the overlay pages.
+ * imports this, through a dynamic import once the page has loaded and the
+ * browser is idle, so the SDK never weighs on first load. The overlay pages
+ * are not part of the site and never load it (see lib/analyticsBeacon).
  *
  * The slim build halves the SDK's share of JS, but it ships an empty
  * extension registry — anything not listed in `__extensionClasses` below is
@@ -20,7 +21,13 @@ import {
   designForPage,
   isStacklessThirdPartyException,
   scrubSecrets,
+  settleView,
 } from "@/lib/analytics";
+import {
+  keepingCurrentView,
+  restorePreviousView,
+  syncCurrentView,
+} from "@/lib/posthogPageview";
 
 export function initPosthog(projectToken: string, host: string): AnalyticsSink {
   posthog.init(projectToken, {
@@ -58,6 +65,11 @@ export function initPosthog(projectToken: string, host: string): AnalyticsSink {
     before_send: (event) => {
       if (!event) return null;
       if (isStacklessThirdPartyException(event)) return null;
+      if (!settleView(event)) {
+        restorePreviousView(posthog, event);
+        return null;
+      }
+      if (event.event === "$pageview") syncCurrentView(posthog, event);
       scrubSecrets(event.properties);
       scrubSecrets(event.properties?.$set);
       scrubSecrets(event.properties?.$set_once);
@@ -77,13 +89,34 @@ export function initPosthog(projectToken: string, host: string): AnalyticsSink {
   );
   posthog.register({ design, design_origin: origin });
 
-  return {
+  const capture: AnalyticsSink["capture"] = (
+    event,
+    properties,
+    timestamp,
+    leaving,
+  ) => {
     // Any options object makes the SDK send that event on its own, skipping
     // its batching, so only queued events (which need their time) pass one.
-    capture: (event, properties, timestamp) =>
-      timestamp
-        ? posthog.capture(event, properties, { timestamp })
-        : posthog.capture(event, properties),
+    // A closing page may not finish an ordinary request: those go by beacon.
+    if (!timestamp && !leaving) {
+      posthog.capture(event, properties);
+      return;
+    }
+    posthog.capture(event, properties, {
+      ...(timestamp ? { timestamp } : {}),
+      ...(leaving ? { transport: "sendBeacon" as const } : {}),
+    });
+  };
+
+  return {
+    capture,
     register: (properties) => posthog.register(properties),
+    countsLandingView: true,
+    replay: (calls) =>
+      keepingCurrentView(posthog, () => {
+        for (const { event, properties, timestamp } of calls) {
+          capture(event, { ...properties }, timestamp);
+        }
+      }),
   };
 }

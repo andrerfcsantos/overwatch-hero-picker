@@ -4,7 +4,7 @@ import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
 import { Hero, HeroRole, PerkPick } from "@/types/hero";
 import { perksFromIndices } from "@/lib/heroService";
 import { ROLES, getAllHeroes } from "@/data/heroes";
-import RoleSpriteIcon from "@/components/RoleSpriteIcon";
+import RoleIcon from "@/components/RoleIcon";
 import SpriteIcon from "@/components/SpriteIcon";
 import PoolEditor from "./PoolEditor";
 import { useResultIntoView } from "./scroll";
@@ -143,11 +143,7 @@ function SquadSlotRefresh({
                 {hero.name}
               </span>
               <span className={styles.role}>
-                <RoleSpriteIcon
-                  roleKey={hero.role}
-                  alt=""
-                  className={ui.roleIcon}
-                />
+                <RoleIcon roleKey={hero.role} alt="" className={ui.roleIcon} />
                 {roleLabel}
               </span>
             </div>

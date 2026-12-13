@@ -11,7 +11,7 @@ import {
 import { perksFromIndices } from "@/lib/heroService";
 import { SquadPreset } from "@/lib/share/types";
 import SharedSquadRefresh from "./refresh/SharedSquadRefresh";
-import RoleSpriteIcon from "./RoleSpriteIcon";
+import RoleIcon from "./RoleIcon";
 import ShareButton from "./ShareButton";
 import SpriteIcon from "./SpriteIcon";
 import styles from "./SharedContent.module.css";
@@ -99,7 +99,7 @@ function SharedSquadClassic({ shared: view }: { shared: SharedSquad }) {
                       type="icon"
                       alt={`${hero.name} icon`}
                     />
-                    <RoleSpriteIcon
+                    <RoleIcon
                       className={styles.slotRoleIcon}
                       roleKey={hero.role}
                       alt={hero.role}

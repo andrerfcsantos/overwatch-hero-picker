@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import SharedHeroContent from "@/components/SharedHeroContent";
-import { preloadRoleSprite } from "@/lib/preloads";
 
 const title = "Someone randomized a hero for you";
 const description =
@@ -25,6 +24,5 @@ export const metadata: Metadata = {
 };
 
 export default function SharedHeroPage() {
-  preloadRoleSprite();
   return <SharedHeroContent />;
 }

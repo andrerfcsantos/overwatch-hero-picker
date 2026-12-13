@@ -258,9 +258,30 @@ export interface AnalyticsSink {
     properties: Record<string, unknown>,
     /** When it happened, for an event that waited in the queue. */
     timestamp?: Date,
+    /** The page is going away: send it in a way that outlives the page. */
+    leaving?: boolean,
   ): void;
   /** Properties stamped on every later event, pageviews included. */
   register(properties: Record<string, unknown>): void;
+  /**
+   * True for the SDK, which counts the page it starts on with a `$pageview`
+   * of its own, a moment after it starts (see {@link settleView}).
+   */
+  countsLandingView?: boolean;
+  /**
+   * Sends events from another document of the visit without taking them for
+   * this page's own: the SDK ties every event to the last `$pageview` it
+   * sent, and a replayed one would otherwise become the page's current view.
+   * Without it, each is captured in turn.
+   */
+  replay?(calls: readonly ReplayedEvent[]): void;
+}
+
+/** An event another document of the visit left to be sent. */
+export interface ReplayedEvent {
+  event: string;
+  properties: Record<string, unknown>;
+  timestamp: Date;
 }
 
 /** True once analytics is configured for this page, even before the sink loads. */
@@ -268,34 +289,356 @@ let enabled = false;
 let sink: AnalyticsSink | null = null;
 /** Super properties set before the sink was ready, replayed onto it. */
 let registered: Record<string, unknown> = {};
+
+/** An event held until the sink is ready, or handed to the next page. */
+interface QueuedEvent {
+  event: string;
+  properties: Record<string, unknown>;
+  timestamp: Date;
+  /** Set on a page's own view, to know it again after a back/forward. */
+  ownView?: string;
+}
+
 /**
  * Events tracked before the sink was ready, each with the super properties
- * that applied when it happened: the design can change before the sink loads,
- * and the sink only learns the latest.
+ * that applied when it happened (the design can change before the sink loads,
+ * and the sink only learns the latest) and the page it happened on.
  */
-const queue: { event: string; properties: object; timestamp: Date }[] = [];
+const queue: QueuedEvent[] = [];
 /**
  * A page that never gets its sink (the SDK failed to load, say) must not grow
  * the queue forever. A visit's first moments rarely send more than a handful.
  */
 const MAX_QUEUED_EVENTS = 100;
 
+/** Where events still queued when a page goes away wait for the next one. */
+const HANDOFF_KEY = "analyticsHandoff";
+/**
+ * The title a handed-off view was seen under. PostHog stamps a pageview with
+ * the document's title as it sends it, which by then is another page's; the
+ * SDK's `before_send` puts this one back (see {@link settleView}).
+ */
+const QUEUED_TITLE = "__queued_title";
+/**
+ * The view of the route the visitor is on, held in the queue with everything
+ * else, in order. The SDK counts the page it starts on itself, so when it
+ * arrives on the same route this one is left to it; views of routes left
+ * before then stay queued, and are sent (see {@link notePageview}).
+ */
+let currentView: QueuedEvent | null = null;
+/** This page load, to tell its own views from ones handed to it. */
+let pageId = "";
+let watchingForHandoff = false;
+/** Whether the visitor opted out of analytics, as of now. */
+let optedOut: () => boolean = () => false;
+/**
+ * While the SDK has started but not yet sent the view it counts itself:
+ * sends what is queued after that view and makes the sink ready, by beacon
+ * when the page is going away. Until then events stay queued, so the SDK
+ * ties them to that view and not to the route before it.
+ */
+let finishWaiting: ((leaving?: boolean) => void) | null = null;
+/** Told when the SDK sends a `$pageview` of its own (not a queued one). */
+let onSdkPageview: (() => void) | null = null;
+/**
+ * When the view left to the SDK happened. PostHog stamps its own view with
+ * the time it sends it, which can be after events queued on the page.
+ */
+let viewLeftToSdkAt: Date | null = null;
+/**
+ * Set when the view left to the SDK was sent on its behalf, the page going
+ * away first: the SDK's own view of the page, should it still come, would
+ * count it twice.
+ */
+let sdkViewAlreadySent = false;
+/** How long after the page is visible to stop waiting for the SDK's view. */
+const SDK_VIEW_WAIT_MS = 1000;
+
+/**
+ * The page an event happened on. PostHog reads the URL when an event is
+ * sent, so an event queued on one route and sent after a move to another, or
+ * from the next page of the visit, would be counted on that one instead; the
+ * SDK lets the event's own properties win. Share payloads and room keys in it
+ * are redacted on the way out.
+ */
+function pageContext(): Record<string, unknown> {
+  if (typeof window === "undefined") return {};
+  const { href, host, pathname } = window.location;
+  return { $current_url: href, $host: host, $pathname: pathname };
+}
+
+/** A view of the route the visitor is on now, held for the sink. */
+function heldView(): QueuedEvent {
+  return {
+    event: "$pageview",
+    properties: {
+      ...pageContext(),
+      ...registered,
+      [QUEUED_TITLE]: document.title,
+    },
+    timestamp: new Date(),
+    ownView: pageId,
+  };
+}
+
+/** Keeps the newest {@link MAX_QUEUED_EVENTS}. */
+function trimQueue(): void {
+  queue.splice(0, Math.max(0, queue.length - MAX_QUEUED_EVENTS));
+}
+
 /**
  * Turns analytics on for this page. Events tracked from now on are queued
- * until {@link setAnalyticsSink} hands over where they go.
+ * until {@link setAnalyticsSink} hands over where they go, and if the page
+ * goes away first they wait for the next page of the visit in this tab,
+ * along with the views of this page, instead of going uncounted. While
+ * `isOptedOut` says the visitor opted out, nothing is queued or kept.
  */
-export function enableAnalytics(): void {
+export function enableAnalytics({
+  isOptedOut,
+}: { isOptedOut?: () => boolean } = {}): void {
   enabled = true;
+  if (typeof window === "undefined" || watchingForHandoff || sink) return;
+  watchingForHandoff = true;
+  if (isOptedOut) optedOut = isOptedOut;
+  pageId = Math.random().toString(36).slice(2);
+  // What earlier pages could not send goes first, then this page's view.
+  const inherited = takeHandoff();
+  // Opted out, nothing is held at all: should the visitor opt back in before
+  // the SDK starts, it counts the page itself.
+  if (!optedOut()) {
+    queue.unshift(...inherited);
+    currentView = heldView();
+    queue.push(currentView);
+    trimQueue();
+  }
+  window.addEventListener("pagehide", handOff);
+  window.addEventListener("pageshow", takeBackHandoff);
+}
+
+/**
+ * Holds a view of a route the visitor moved to before the SDK started: the
+ * SDK only watches route changes once it is running, so the route left would
+ * otherwise go uncounted. Call it on each route change; a repeat is ignored.
+ * Returns a way to give the view the new route's title, which the router sets
+ * a little after the change, or null when nothing was held.
+ */
+export function notePageview(): ((title: string) => void) | null {
+  if (!enabled || sink || finishWaiting || !watchingForHandoff) return null;
+  if (optedOut()) return null;
+  if (currentView?.properties.$pathname === window.location.pathname) {
+    return null;
+  }
+  if (queue.length >= MAX_QUEUED_EVENTS) return null;
+  const view = heldView();
+  queue.push(view);
+  currentView = view;
+  return (title) => {
+    view.properties[QUEUED_TITLE] = title;
+  };
+}
+
+/** Sends queued events to `to`, in order, each with the time it happened. */
+function flush(
+  to: AnalyticsSink,
+  calls: readonly QueuedEvent[],
+  leaving = false,
+): void {
+  for (const { event, properties, timestamp } of calls) {
+    to.capture(event, { ...properties }, timestamp, leaving);
+  }
 }
 
 /** Sends everything queued so far, then every later event, to `next`. */
 export function setAnalyticsSink(next: AnalyticsSink): void {
   enabled = true;
-  sink = next;
   if (Object.keys(registered).length > 0) next.register(registered);
-  for (const { event, properties, timestamp } of queue.splice(0)) {
-    next.capture(event, { ...properties }, timestamp);
+  // The SDK counts the route it starts on itself. If the visitor is still on
+  // the route the last view was held for, that view is left to it, and what
+  // happened since waits for it, so the SDK ties those events to it. Views
+  // of routes left before then, and their events, go now, in order.
+  const own =
+    next.countsLandingView &&
+    currentView &&
+    currentView.properties.$pathname === pageContext().$pathname
+      ? queue.indexOf(currentView)
+      : -1;
+  currentView = null;
+  if (own === -1) {
+    sink = next;
+    flush(next, queue.splice(0));
+    return;
   }
+  const leftToSdk = queue[own];
+  viewLeftToSdkAt = leftToSdk.timestamp;
+  flush(next, queue.splice(0, own + 1).slice(0, own));
+  const registeredAtStart = registered;
+  finishWaiting = (leaving = false) => {
+    finishWaiting = null;
+    onSdkPageview = null;
+    viewLeftToSdkAt = null;
+    sink = next;
+    // A design switched to while waiting: the queued events carry it, but
+    // the SDK must learn it for the events from here on.
+    if (registered !== registeredAtStart) next.register(registered);
+    // Leaving before the SDK sent its view (it waits for the page to be
+    // visible, so a tab hidden while the SDK started never sends one): the
+    // view goes first, as the events on it happened there. Should the page
+    // come back from the back/forward cache, the SDK's own view of it is
+    // then dropped (see settleView).
+    if (leaving) {
+      flush(next, [leftToSdk], true);
+      sdkViewAlreadySent = true;
+    }
+    flush(next, queue.splice(0), leaving);
+  };
+  // After the capture that sent it has finished, so these follow it.
+  onSdkPageview = () => queueMicrotask(() => finishWaiting?.());
+  // Should it never come (PostHog sends none to a visitor it takes for a bot,
+  // or who opted out), a moment after the page is visible is long enough.
+  whenVisible(() => setTimeout(() => finishWaiting?.(), SDK_VIEW_WAIT_MS));
+}
+
+/** Runs `task` once the page is visible, which is when PostHog counts it. */
+function whenVisible(task: () => void): void {
+  if (
+    typeof document === "undefined" ||
+    document.visibilityState === "visible"
+  ) {
+    task();
+    return;
+  }
+  const check = () => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", check);
+    task();
+  };
+  document.addEventListener("visibilitychange", check);
+}
+
+/**
+ * Leaves this page's queued events and views for the next page of the visit
+ * in this tab: the visitor is leaving before the SDK has started.
+ */
+function handOff(): void {
+  // Started and only waiting on its own view: the SDK takes the events now.
+  if (finishWaiting) {
+    finishWaiting(true);
+    return;
+  }
+  if (sink || !enabled) return;
+  const calls = queue.splice(0).map((call) =>
+    // This page's views, stamped with the design as it is now if they were
+    // held before it was known, as the SDK would have counted them.
+    call.ownView === pageId
+      ? { ...call, properties: { ...registered, ...call.properties } }
+      : call,
+  );
+  currentView = null;
+  if (optedOut()) {
+    // Not kept for a later page, nor anything an earlier one left.
+    takeHandoff();
+    return;
+  }
+  if (calls.length === 0) return;
+  for (const call of calls) scrubSecrets(call.properties);
+  try {
+    sessionStorage.setItem(
+      HANDOFF_KEY,
+      JSON.stringify([...readHandoff(), ...calls].slice(-MAX_QUEUED_EVENTS)),
+    );
+  } catch {
+    // Storage full or blocked: these events go uncounted.
+  }
+}
+
+/**
+ * A page restored from the back/forward cache takes back whatever the page
+ * it went to has not sent, in order: its own view of the route it shows is
+ * held again until its sink arrives, and the rest is queued. With the sink
+ * already there, it is sent as another document's, so the events this page
+ * sends next are still tied to its own view.
+ */
+function takeBackHandoff(event: PageTransitionEvent): void {
+  if (!event.persisted) return;
+  const calls = takeHandoff();
+  if (optedOut()) return;
+  if (sink) {
+    if (calls.length === 0) return;
+    if (sink.replay) sink.replay(calls);
+    else flush(sink, calls);
+    return;
+  }
+  queue.unshift(...calls);
+  currentView =
+    calls.findLast(
+      (call) =>
+        call.ownView === pageId &&
+        call.event === "$pageview" &&
+        call.properties.$pathname === window.location.pathname,
+    ) ?? null;
+  trimQueue();
+}
+
+/** Takes what an earlier page left, emptying the slot so it is sent once. */
+function takeHandoff(): QueuedEvent[] {
+  const calls = readHandoff();
+  try {
+    sessionStorage.removeItem(HANDOFF_KEY);
+  } catch {
+    // Nothing to take.
+  }
+  return calls;
+}
+
+function readHandoff(): QueuedEvent[] {
+  try {
+    const raw = sessionStorage.getItem(HANDOFF_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((call: unknown): QueuedEvent[] => {
+      if (typeof call !== "object" || call === null) return [];
+      const { event, properties, timestamp, ownView } = call as Record<
+        string,
+        unknown
+      >;
+      const at = new Date(typeof timestamp === "string" ? timestamp : NaN);
+      if (typeof event !== "string" || Number.isNaN(at.getTime())) return [];
+      if (typeof properties !== "object" || properties === null) return [];
+      return [
+        {
+          event,
+          properties: properties as Record<string, unknown>,
+          timestamp: at,
+          ...(typeof ownView === "string" ? { ownView } : {}),
+        },
+      ];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * For the SDK's `before_send`. Puts back the title a queued view was seen
+ * under, over the one PostHog stamps on it as it is sent. The SDK's own view
+ * of the page it started on is dated to when the visitor arrived, and lets
+ * the events queued after it go. False for an event to drop: the SDK's own
+ * view of a page whose view was already sent for it.
+ */
+export function settleView(event: CaptureResult): boolean {
+  const { properties } = event;
+  if (properties && QUEUED_TITLE in properties) {
+    properties.title = properties[QUEUED_TITLE];
+    delete properties[QUEUED_TITLE];
+  } else if (event.event === "$pageview" && sdkViewAlreadySent) {
+    sdkViewAlreadySent = false;
+    return false;
+  } else if (event.event === "$pageview" && onSdkPageview) {
+    if (viewLeftToSdkAt) event.timestamp = viewLeftToSdkAt;
+    viewLeftToSdkAt = null;
+    onSdkPageview();
+  }
+  return true;
 }
 
 /** For tests: back to a page that has not set analytics up. */
@@ -305,6 +648,18 @@ export function resetAnalyticsForTests(): void {
   registered = {};
   queue.length = 0;
   samplers.clear();
+  currentView = null;
+  pageId = "";
+  optedOut = () => false;
+  finishWaiting = null;
+  onSdkPageview = null;
+  viewLeftToSdkAt = null;
+  sdkViewAlreadySent = false;
+  if (watchingForHandoff && typeof window !== "undefined") {
+    window.removeEventListener("pagehide", handOff);
+    window.removeEventListener("pageshow", takeBackHandoff);
+  }
+  watchingForHandoff = false;
 }
 
 /**
@@ -513,6 +868,10 @@ export function track<E extends keyof EventMap>(
   properties: EventMap[E],
 ): void {
   if (!enabled) return;
+  // Held only with consent: what happens while the visitor has opted out is
+  // not sent should they opt back in before the SDK starts, nor counted
+  // towards the sampling of what comes after.
+  if (!sink && optedOut()) return;
   const sample = sampleFor(event);
   if (sample === null) return;
   const payload = sample ? { ...properties, ...sample } : properties;
@@ -522,7 +881,7 @@ export function track<E extends keyof EventMap>(
   } else if (queue.length < MAX_QUEUED_EVENTS) {
     queue.push({
       event,
-      properties: { ...registered, ...payload },
+      properties: { ...pageContext(), ...registered, ...payload },
       timestamp: new Date(),
     });
   }
