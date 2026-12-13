@@ -4,6 +4,7 @@ import {
   BEACON_ID_STORAGE_KEY,
   type BeaconEnvironment,
   beaconDistinctId,
+  beaconOptedOut,
   createBeaconSink,
 } from "./analyticsBeacon";
 
@@ -16,7 +17,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
-function environment(storage = memoryStorage()) {
+function environment(storage = memoryStorage(), cookie = "") {
   const sent: { url: string; body: Record<string, unknown> }[] = [];
   let ids = 0;
   const env: BeaconEnvironment = {
@@ -26,6 +27,7 @@ function environment(storage = memoryStorage()) {
       host: "www.owheropicker.com",
       pathname: "/overlay/companion",
     },
+    cookie,
     send: (url, body) => {
       sent.push({ url, body: JSON.parse(body) });
       return true;
@@ -111,5 +113,28 @@ describe("createBeaconSink", () => {
     expect(json).not.toContain("SECRETROOM");
     expect(json).not.toContain("ENCODEDROOM");
     expect(json).toContain("room=REDACTED");
+  });
+});
+
+describe("opting out", () => {
+  test("reads the SDK's opt-out from storage or a cookie", () => {
+    const key = "__ph_opt_in_out_tok";
+    expect(beaconOptedOut("tok", memoryStorage({ [key]: "0" }), "")).toBe(true);
+    expect(beaconOptedOut("tok", memoryStorage({ [key]: "1" }), "")).toBe(
+      false,
+    );
+    expect(beaconOptedOut("tok", null, `a=1; ${key}=0`)).toBe(true);
+    expect(beaconOptedOut("tok", null, `${key}x=0`)).toBe(false);
+    expect(beaconOptedOut("tok", memoryStorage(), "")).toBe(false);
+  });
+
+  test("an opted-out visitor gets no id and sends nothing", () => {
+    const storage = memoryStorage({ __ph_opt_in_out_tok: "0" });
+    const { env, sent } = environment(storage);
+    const sink = createBeaconSink("tok", "https://r.example.com", env);
+    sink.register({ design: "refresh" });
+    sink.capture("overlay_opened", {} as never);
+    expect(sent).toEqual([]);
+    expect(storage.data.has(BEACON_ID_STORAGE_KEY)).toBe(false);
   });
 });

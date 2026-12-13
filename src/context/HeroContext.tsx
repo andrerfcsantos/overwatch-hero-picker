@@ -68,11 +68,15 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
     undefined,
     defaultSelection,
   );
-  const hydrated = useRef(false);
   /**
-   * Set when the selection was just read back from storage, so the change it
-   * makes is not written back: that write would land 300 ms later and could
-   * undo an edit another tab saved in the meantime.
+   * State, not a ref, so the persist effect below first sees it true in the
+   * same render as the restored selection.
+   */
+  const [hydrated, setHydrated] = useState(false);
+  /**
+   * Set when the selection was just read from storage (or there was nothing
+   * there), so it is not written back: that write would land 300 ms later and
+   * could undo an edit another tab saved in the meantime.
    */
   const restoredFromStorage = useRef(false);
   const [sharedPreset, setSharedPreset] = useState<PickerPreset | null>(null);
@@ -108,14 +112,15 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
           invalid_reason: shared.reason,
         });
       }
+      // Hydrating always re-runs the persist effect below, which clears this.
+      restoredFromStorage.current = true;
       if (saved && Array.isArray(saved)) {
-        // Always a new state, so the persist effect below runs and clears this.
-        restoredFromStorage.current = true;
         dispatch({ type: "RESTORE_SELECTIONS", selections: saved });
       }
     }
 
-    hydrated.current = true;
+    // oxlint-disable-next-line react-hooks/set-state-in-effect -- localStorage and the URL are only read after mount
+    setHydrated(true);
   }, []);
 
   const undoSharedPreset = useCallback(() => {
@@ -134,13 +139,13 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
   // Persist to localStorage on changes (skip initial render)
   const persist = useDebouncedWrite(saveSelection);
   useEffect(() => {
-    if (!hydrated.current) return;
+    if (!hydrated) return;
     if (restoredFromStorage.current) {
       restoredFromStorage.current = false;
       return;
     }
     persist(selection);
-  }, [selection, persist]);
+  }, [selection, hydrated, persist]);
 
   // Sorted once, at module scope; only `selected` follows the selection.
   const heroes = useMemo(() => heroesWithSelection(selection), [selection]);

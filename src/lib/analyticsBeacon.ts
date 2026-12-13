@@ -18,6 +18,8 @@ type BeaconStorage = Pick<Storage, "getItem" | "setItem">;
 export interface BeaconEnvironment {
   storage: BeaconStorage | null;
   location: Pick<Location, "origin" | "host" | "pathname">;
+  /** document.cookie, where the SDK can keep a visitor's opt-out. */
+  cookie: string;
   /** Posts one body; true when the browser took it. */
   send: (url: string, body: string) => boolean;
   randomId: () => string;
@@ -63,13 +65,61 @@ function send(url: string, body: string): boolean {
   }
 }
 
+function documentCookie(): string {
+  try {
+    return document.cookie;
+  } catch {
+    return "";
+  }
+}
+
 function defaultEnvironment(): BeaconEnvironment {
   return {
     storage: browserStorage(),
     location: window.location,
+    cookie: documentCookie(),
     send,
     randomId,
   };
+}
+
+/** Values posthog-js reads as "opted out" (it stores 0, as JSON). */
+const OPTED_OUT = new Set(["0", "false", "no", "n", "denied"]);
+
+function optOutValue(raw: string | null | undefined): boolean {
+  if (raw == null) return false;
+  let value: unknown = raw;
+  try {
+    value = JSON.parse(decodeURIComponent(raw));
+  } catch {
+    // A bare string.
+  }
+  return OPTED_OUT.has(String(value).toLowerCase());
+}
+
+/**
+ * Whether the visitor opted out of capturing through the full SDK, which
+ * keeps the choice under `__ph_opt_in_out_<token>` in localStorage or a
+ * cookie. The beacon honours it the same way.
+ */
+export function beaconOptedOut(
+  projectToken: string,
+  storage: BeaconStorage | null,
+  cookie: string,
+): boolean {
+  const key = `__ph_opt_in_out_${projectToken}`;
+  try {
+    if (optOutValue(storage?.getItem(key))) return true;
+  } catch {
+    // Storage blocked; check the cookie.
+  }
+  for (const part of cookie.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq > 0 && part.slice(0, eq).trim() === key) {
+      return optOutValue(part.slice(eq + 1).trim());
+    }
+  }
+  return false;
 }
 
 /**
@@ -117,6 +167,10 @@ export function createBeaconSink(
   host: string,
   env: BeaconEnvironment = defaultEnvironment(),
 ): AnalyticsSink {
+  if (beaconOptedOut(projectToken, env.storage, env.cookie)) {
+    // No id is stored and nothing is sent.
+    return { register() {}, capture() {} };
+  }
   const distinctId = beaconDistinctId(projectToken, env.storage, env.randomId);
   const url = `${host.replace(/\/+$/, "")}/e/`;
   let superProperties: Record<string, unknown> = {};
