@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { track } from "@/lib/analytics";
 import { Hero, PerkPick, SlotConfig } from "@/types/hero";
 import { perksFromIndices, randomPerkIndices } from "@/lib/heroService";
@@ -16,6 +22,7 @@ import {
 import { tryDecodeShare } from "@/lib/share/codec";
 import { SquadPreset } from "@/lib/share/types";
 import { readShareParam, shareUrl, stripShareParam } from "@/lib/share/urls";
+import { useDebouncedWrite } from "@/hooks/useDebouncedWrite";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import {
   loadSquadSlotConfigs,
@@ -27,6 +34,19 @@ import {
   getBoolFromLS,
   setBoolToLS,
 } from "@/lib/localStorage";
+
+/**
+ * Saved on a short delay: a player's name is typed a letter at a time, and
+ * each letter does not need a write of its own. The hook writes what is held
+ * when the page goes away or the generator unmounts.
+ */
+function saveConfigs(configs: SlotConfig[]) {
+  try {
+    saveSquadSlotConfigs(configs);
+  } catch {
+    // Storage can be full or blocked; the setup still works this visit.
+  }
+}
 
 interface SquadSetup {
   size: number;
@@ -127,9 +147,18 @@ export function useSquad() {
   }, [applySetup]);
 
   // Persist configs when they change
+  const persistConfigs = useDebouncedWrite(saveConfigs);
   useEffect(() => {
-    if (mounted) saveSquadSlotConfigs(configs);
-  }, [configs, mounted]);
+    if (mounted) persistConfigs(configs);
+  }, [configs, mounted, persistConfigs]);
+
+  // The latest roll and setup, for the per-player handlers below. Reading them
+  // from here keeps those handlers the same function from render to render,
+  // so one player's row does not redraw because another's changed.
+  const latest = useRef({ heroes, configs, randomizePerks, squadSize });
+  useLayoutEffect(() => {
+    latest.current = { heroes, configs, randomizePerks, squadSize };
+  });
 
   const randomizeAll = useCallback(() => {
     const newHeroes = computeSquad(configs, squadSize, force122, force222);
@@ -149,33 +178,31 @@ export function useSquad() {
     });
   }, [configs, force122, force222, squadSize, randomizePerks]);
 
-  const randomizeSingle = useCallback(
-    (index: number) => {
-      const taken = new Set<string>();
-      for (let i = 0; i < heroes.length; i++) {
-        if (i !== index && heroes[i]) taken.add(heroes[i]!.key);
+  const randomizeSingle = useCallback((index: number) => {
+    const { heroes, configs, randomizePerks, squadSize } = latest.current;
+    const taken = new Set<string>();
+    for (let i = 0; i < heroes.length; i++) {
+      if (i !== index && heroes[i]) taken.add(heroes[i]!.key);
+    }
+    const cfg = configs[index] || emptySlotConfig();
+    const hero = pickForSlot(cfg.disabledHeroes, taken);
+    const next = [...heroes];
+    next[index] = hero;
+    setHeroes(next);
+    setRollCount((count) => count + 1);
+    if (randomizePerks && hero) {
+      const pick = randomPerkIndices(hero.key);
+      if (pick) {
+        setPerkAssignments((prev) => ({ ...prev, [hero.key]: pick }));
       }
-      const cfg = configs[index] || emptySlotConfig();
-      const hero = pickForSlot(cfg.disabledHeroes, taken);
-      const next = [...heroes];
-      next[index] = hero;
-      setHeroes(next);
-      setRollCount((count) => count + 1);
-      if (randomizePerks && hero) {
-        const pick = randomPerkIndices(hero.key);
-        if (pick) {
-          setPerkAssignments((prev) => ({ ...prev, [hero.key]: pick }));
-        }
-      }
-      track("squad_slot_rerolled", {
-        source: "generator",
-        squad_size: squadSize,
-        slot_index: index,
-        perks_enabled: randomizePerks,
-      });
-    },
-    [heroes, configs, randomizePerks, squadSize],
-  );
+    }
+    track("squad_slot_rerolled", {
+      source: "generator",
+      squad_size: squadSize,
+      slot_index: index,
+      perks_enabled: randomizePerks,
+    });
+  }, []);
 
   const handleCopy = useCallback(async () => {
     const parts: string[] = [];
@@ -220,14 +247,13 @@ export function useSquad() {
     [configs, force122, force222, randomizePerks],
   );
 
-  const handleNameChange = useCallback(
-    (index: number, name: string) => {
-      const next = ensureConfigs([...configs]);
+  const handleNameChange = useCallback((index: number, name: string) => {
+    setConfigs((prev) => {
+      const next = ensureConfigs([...prev]);
       next[index] = { ...next[index], name };
-      setConfigs(next);
-    },
-    [configs],
-  );
+      return next;
+    });
+  }, []);
 
   // Slot filters change one checkbox at a time, so edits are debounced into a
   // single event carrying the final count instead of one event per click.
@@ -245,9 +271,11 @@ export function useSquad() {
 
   const handleDisabledChange = useCallback(
     (index: number, disabled: Set<string>) => {
-      const next = ensureConfigs([...configs]);
-      next[index] = { ...next[index], disabledHeroes: disabled };
-      setConfigs(next);
+      setConfigs((prev) => {
+        const next = ensureConfigs([...prev]);
+        next[index] = { ...next[index], disabledHeroes: disabled };
+        return next;
+      });
 
       const timers = filterEditTimers.current;
       const existing = timers.get(index);
@@ -264,22 +292,21 @@ export function useSquad() {
         }, 2000),
       );
     },
-    [configs],
+    [],
   );
 
-  const resetSlotFilters = useCallback(
-    (index: number) => {
-      const next = ensureConfigs([...configs]);
+  const resetSlotFilters = useCallback((index: number) => {
+    setConfigs((prev) => {
+      const next = ensureConfigs([...prev]);
       next[index] = { ...next[index], disabledHeroes: new Set<string>() };
-      setConfigs(next);
-      track("squad_slot_filters_changed", {
-        action: "reset",
-        slot_index: index,
-        disabled_count: 0,
-      });
-    },
-    [configs],
-  );
+      return next;
+    });
+    track("squad_slot_filters_changed", {
+      action: "reset",
+      slot_index: index,
+      disabled_count: 0,
+    });
+  }, []);
 
   const resetAllFilters = useCallback(() => {
     setConfigs((prev) =>

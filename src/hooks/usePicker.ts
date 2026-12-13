@@ -263,9 +263,11 @@ export function usePicker() {
     ...presetShortcuts,
   });
 
-  const perkLabels = selectedHero
-    ? perksFromIndices(selectedHero.key, perks)
-    : null;
+  // Memoized, so views can hand it on without redrawing what it feeds.
+  const perkLabels = useMemo(
+    () => (selectedHero ? perksFromIndices(selectedHero.key, perks) : null),
+    [selectedHero, perks],
+  );
 
   return {
     /** False until saved options have been read; render nothing before it. */

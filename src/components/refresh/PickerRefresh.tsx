@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { ROLES } from "@/data/heroes";
 import type { Picker } from "@/hooks/usePicker";
 import RoleSpriteIcon from "@/components/RoleSpriteIcon";
@@ -49,6 +49,18 @@ export default function PickerRefresh({ picker }: { picker: Picker }) {
     ? (ROLES.find((role) => role.key === selectedHero.role)?.label ?? "")
     : "";
   const perksShown = showPerks && perkLabels !== null;
+
+  // A new object only when the roll or an option changes, not on every render.
+  const overlayPreview = useMemo(
+    () => ({
+      hero: selectedHero,
+      perks: perkLabels,
+      showPortrait,
+      showPerks,
+      nonRepeating: nonRepeatingMode,
+    }),
+    [selectedHero, perkLabels, showPortrait, showPerks, nonRepeatingMode],
+  );
 
   // Read out after a roll the visitor asked for, and says which kind it was.
   // The opening hero is on the page when it loads, so it is not announced as
@@ -212,13 +224,7 @@ export default function PickerRefresh({ picker }: { picker: Picker }) {
           currentHeroKey={selectedHero?.key ?? null}
           buildPresetUrl={buildPresetUrl}
           buildOverlayUrl={buildOverlayUrl}
-          overlayPreview={{
-            hero: selectedHero,
-            perks: perkLabels,
-            showPortrait,
-            showPerks,
-            nonRepeating: nonRepeatingMode,
-          }}
+          overlayPreview={overlayPreview}
         />
       </div>
     </main>

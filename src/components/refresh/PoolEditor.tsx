@@ -1,6 +1,7 @@
 "use client";
 
-import { HeroRole } from "@/types/hero";
+import { memo } from "react";
+import { Hero, HeroRole } from "@/types/hero";
 import { ROLES, getHeroesByRole } from "@/data/heroes";
 import RoleSpriteIcon from "@/components/RoleSpriteIcon";
 import SpriteIcon from "@/components/SpriteIcon";
@@ -49,7 +50,7 @@ interface PoolEditorProps {
  * Used for the picker's pool and for each squad slot's, so the two cannot
  * drift apart.
  */
-export default function PoolEditor({
+function PoolEditor({
   isIn,
   onToggleHero,
   onSetRole,
@@ -104,27 +105,15 @@ export default function PoolEditor({
               </button>
             </div>
             <ul className={styles.tiles}>
-              {heroes.map((hero) => {
-                const inPool = isIn(hero.key);
-                return (
-                  <li key={hero.key}>
-                    <button
-                      type="button"
-                      className={`${styles.hero} ${hero.key === currentHeroKey ? styles.current : ""}`}
-                      aria-pressed={inPool}
-                      onClick={() => onToggleHero(hero.key)}
-                    >
-                      <SpriteIcon
-                        heroKey={hero.key}
-                        type="icon"
-                        alt=""
-                        className={styles.heroIcon}
-                      />
-                      <span className={styles.heroName}>{hero.name}</span>
-                    </button>
-                  </li>
-                );
-              })}
+              {heroes.map((hero) => (
+                <HeroTile
+                  key={hero.key}
+                  hero={hero}
+                  inPool={isIn(hero.key)}
+                  current={hero.key === currentHeroKey}
+                  onToggle={onToggleHero}
+                />
+              ))}
             </ul>
           </section>
         );
@@ -132,3 +121,43 @@ export default function PoolEditor({
     </div>
   );
 }
+
+interface HeroTileProps {
+  hero: Hero;
+  inPool: boolean;
+  current: boolean;
+  onToggle: (heroKey: string) => void;
+}
+
+/**
+ * One hero in the grid. Memoized so a click or a roll redraws the tile or two
+ * it changed, not the whole roster.
+ */
+const HeroTile = memo(function HeroTile({
+  hero,
+  inPool,
+  current,
+  onToggle,
+}: HeroTileProps) {
+  return (
+    <li>
+      <button
+        type="button"
+        className={`${styles.hero} ${current ? styles.current : ""}`}
+        aria-pressed={inPool}
+        onClick={() => onToggle(hero.key)}
+      >
+        <SpriteIcon
+          heroKey={hero.key}
+          type="icon"
+          alt=""
+          className={styles.heroIcon}
+        />
+        <span className={styles.heroName}>{hero.name}</span>
+      </button>
+    </li>
+  );
+});
+
+/** Memoized: give it stable callbacks, or it redraws with its parent. */
+export default memo(PoolEditor);

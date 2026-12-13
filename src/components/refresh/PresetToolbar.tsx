@@ -2,6 +2,7 @@
 
 import {
   type RefObject,
+  memo,
   useEffect,
   useEffectEvent,
   useId,
@@ -37,7 +38,7 @@ import styles from "./PresetToolbar.module.css";
  * manager under them. On a phone the row has no room for "Save as new", so
  * that is offered at the foot of the list as well.
  */
-export default function PresetToolbar() {
+function PresetToolbar() {
   const { heroes, getSelected } = useHeroes();
   const {
     presets,
@@ -686,3 +687,6 @@ function CloseIcon() {
     </svg>
   );
 }
+
+/** Takes no props, so a roll that redraws the pool leaves it alone. */
+export default memo(PresetToolbar);

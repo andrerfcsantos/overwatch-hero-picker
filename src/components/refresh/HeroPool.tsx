@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import { track } from "@/lib/analytics";
 import { HeroRole } from "@/types/hero";
 import { useHeroes } from "@/context/HeroContext";
@@ -58,19 +59,26 @@ export default function HeroPool({
         ? `All ${total} heroes are selected.`
         : `${count} of ${total} heroes are selected.`;
 
-  const setRole = (role: HeroRole, inPool: boolean) => {
-    if (inPool) selectByRole(role);
-    else unselectByRole(role);
-    track("hero_filters_changed", {
-      action: inPool ? "select_role" : "unselect_role",
-      role,
-    });
-  };
+  // Stable, so the memoized roster only redraws for what it shows.
+  const setRole = useCallback(
+    (role: HeroRole, inPool: boolean) => {
+      if (inPool) selectByRole(role);
+      else unselectByRole(role);
+      track("hero_filters_changed", {
+        action: inPool ? "select_role" : "unselect_role",
+        role,
+      });
+    },
+    [selectByRole, unselectByRole],
+  );
 
-  const onlyRole = (role: HeroRole) => {
-    selectJustRole(role);
-    track("hero_filters_changed", { action: "select_only_role", role });
-  };
+  const onlyRole = useCallback(
+    (role: HeroRole) => {
+      selectJustRole(role);
+      track("hero_filters_changed", { action: "select_only_role", role });
+    },
+    [selectJustRole],
+  );
 
   return (
     <section className={styles.pool} aria-labelledby="hero-pool-heading">
