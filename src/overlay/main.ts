@@ -30,7 +30,12 @@
 import "./overlay.css";
 import styles from "@/components/OverlayContent.module.css";
 import { getAllHeroes } from "@/data/heroes";
-import { heroPoolProps, setAnalyticsSink, track } from "@/lib/analytics";
+import {
+  heroPoolProps,
+  registerPageDesign,
+  setAnalyticsSink,
+  track,
+} from "@/lib/analytics";
 import { createBeaconSink } from "@/lib/analyticsBeacon";
 import { perksFromIndices, randomPerkIndices } from "@/lib/heroService";
 import {
@@ -62,6 +67,8 @@ const projectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
 if (projectToken && host) {
   setAnalyticsSink(createBeaconSink(projectToken, host));
+  // Which card the link asks for, on every event, as the SDK used to do.
+  registerPageDesign();
 }
 
 const allHeroes = getAllHeroes();

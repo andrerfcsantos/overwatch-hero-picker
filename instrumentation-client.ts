@@ -1,4 +1,8 @@
-import { enableAnalytics, setAnalyticsSink } from "@/lib/analytics";
+import {
+  enableAnalytics,
+  registerPageDesign,
+  setAnalyticsSink,
+} from "@/lib/analytics";
 import { createBeaconSink } from "@/lib/analyticsBeacon";
 
 const projectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
@@ -27,6 +31,7 @@ if (projectToken && host) {
     // The overlay and its companion stay open for hours beside a running
     // game, so they never load the SDK. See analyticsBeacon.
     setAnalyticsSink(createBeaconSink(projectToken, host));
+    registerPageDesign();
   } else {
     // Events tracked meanwhile are queued, not lost.
     enableAnalytics();

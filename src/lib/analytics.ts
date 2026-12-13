@@ -21,6 +21,7 @@ import {
   type DesignChoice,
   LINK_DESIGN_PATHS,
   overlayDesignFromSearch,
+  readDesignChoice,
 } from "@/lib/design";
 import type { OverlaySize } from "@/lib/overlay";
 
@@ -464,6 +465,16 @@ export function registerDesign(design: Design, origin: DesignOrigin): void {
   const properties = { design, design_origin: origin };
   registered = { ...registered, ...properties };
   sink?.register(properties);
+}
+
+/** {@link registerDesign} for the page this runs on. */
+export function registerPageDesign(): void {
+  const { design, origin } = designForPage(
+    window.location.pathname,
+    window.location.search,
+    readDesignChoice(),
+  );
+  registerDesign(design, origin);
 }
 
 export function track<E extends keyof EventMap>(

@@ -69,6 +69,7 @@ export function initPosthog(projectToken: string, host: string): AnalyticsSink {
   // Registered before the SDK sends its first pageview, so every event of the
   // visit says which design it happened under. Anything the page registered
   // while the SDK was loading is replayed over this by setAnalyticsSink.
+  // (registerPageDesign would only reach the SDK once the sink is set.)
   const { design, origin } = designForPage(
     window.location.pathname,
     window.location.search,
