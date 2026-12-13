@@ -14,7 +14,7 @@ import {
   registerDesign,
   resetAnalyticsForTests,
   setAnalyticsSink,
-  settleQueuedTitle,
+  settleView,
   track,
 } from "./analytics";
 import type { CaptureResult } from "posthog-js/dist/module.slim";
@@ -26,7 +26,7 @@ function stubPage(href: string, title: string, storage: Map<string, string>) {
     location: { href: url.href, host: url.host, pathname: url.pathname },
   });
   vi.stubGlobal("window", page);
-  vi.stubGlobal("document", { title });
+  vi.stubGlobal("document", { title, visibilityState: "visible" });
   vi.stubGlobal("sessionStorage", {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => storage.set(key, value),
@@ -48,18 +48,36 @@ function leave(page: EventTarget, persisted = false) {
   page.dispatchEvent(Object.assign(new Event("pagehide"), { persisted }));
 }
 
-function recordingSink() {
+/** A sink like the SDK's, which counts the page it starts on itself. */
+function recordingSink({ countsLandingView = true } = {}) {
   const captured: {
     event: string;
     properties: Record<string, unknown>;
     timestamp: Date | undefined;
+    leaving?: boolean;
   }[] = [];
+  const replayed: string[] = [];
   const sink: AnalyticsSink = {
-    capture: (event, properties, timestamp) =>
-      captured.push({ event, properties, timestamp }),
+    capture: (event, properties, timestamp, leaving) =>
+      captured.push({ event, properties, timestamp, leaving }),
     register: () => {},
+    countsLandingView,
+    replay: (calls) => {
+      for (const call of calls) replayed.push(call.event);
+    },
   };
-  return { sink, captured };
+  return { sink, captured, replayed };
+}
+
+/** The SDK sends the view of the page it started on, as `before_send` sees it. */
+async function sdkSendsItsView(): Promise<CaptureResult> {
+  const event = {
+    event: "$pageview",
+    properties: { title: "SDK" },
+  } as unknown as CaptureResult;
+  settleView(event);
+  await Promise.resolve();
+  return event;
 }
 
 let storage: Map<string, string>;
@@ -74,7 +92,7 @@ afterEach(() => {
 });
 
 describe("handing queued events to the next page", () => {
-  test("a page left before the SDK starts hands on its view and events", () => {
+  test("a page left before the SDK starts hands on its view and events", async () => {
     const first = stubPage("https://x.test/squad", "Squad", storage);
     enableAnalytics();
     registerDesign("refresh", "default");
@@ -87,6 +105,7 @@ describe("handing queued events to the next page", () => {
     track("companion_link_opened", {});
     const { sink, captured } = recordingSink();
     setAnalyticsSink(sink);
+    await sdkSendsItsView();
 
     expect(captured.map((c) => c.event)).toEqual([
       "$pageview",
@@ -128,7 +147,7 @@ describe("handing queued events to the next page", () => {
     expect(storage.get("analyticsHandoff")).toContain("d=REDACTED");
   });
 
-  test("a page restored from the back/forward cache takes its own view back", () => {
+  test("a page restored from the back/forward cache takes its own view back", async () => {
     const page = stubPage("https://x.test/about", "About", storage);
     enableAnalytics();
     track("companion_link_reset", {});
@@ -141,6 +160,7 @@ describe("handing queued events to the next page", () => {
     expect(storage.size).toBe(0);
     const { sink, captured } = recordingSink();
     setAnalyticsSink(sink);
+    await sdkSendsItsView();
     // The SDK counts the page it starts on, so its own view is not sent.
     expect(captured.map((c) => c.event)).toEqual(["companion_link_reset"]);
   });
@@ -156,7 +176,7 @@ describe("handing queued events to the next page", () => {
 });
 
 describe("keeping the visit in order", () => {
-  test("three documents left one after the other stay in order", () => {
+  test("three documents left one after the other stay in order", async () => {
     for (const [path, event] of [
       ["/", "companion_link_reset"],
       ["/squad", "companion_link_opened"],
@@ -174,6 +194,7 @@ describe("keeping the visit in order", () => {
     track("companion_link_copied", { method: "clipboard" });
     const { sink, captured } = recordingSink();
     setAnalyticsSink(sink);
+    await sdkSendsItsView();
 
     expect(
       captured.map((c) => `${c.event} ${String(c.properties.$pathname)}`),
@@ -232,22 +253,164 @@ describe("keeping the visit in order", () => {
   });
 });
 
-describe("settleQueuedTitle", () => {
+describe("tying events to the SDK's own view", () => {
+  test("events after the view left to the SDK wait for it to be sent", async () => {
+    stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics();
+    const landedAt = Date.now();
+    track("companion_link_reset", {});
+    const { sink, captured } = recordingSink();
+    setAnalyticsSink(sink);
+    // Sent now, the SDK would tie it to whatever view came before its own.
+    expect(captured).toEqual([]);
+    track("companion_link_opened", {});
+    expect(captured).toEqual([]);
+
+    const view = await sdkSendsItsView();
+    expect(captured.map((c) => c.event)).toEqual([
+      "companion_link_reset",
+      "companion_link_opened",
+    ]);
+    // Dated to when the visitor arrived, before the events it now precedes.
+    expect(view.timestamp!.getTime()).toBeLessThanOrEqual(landedAt);
+    // From here events go straight through.
+    track("companion_link_copied", { method: "clipboard" });
+    expect(captured).toHaveLength(3);
+    expect(captured[2].timestamp).toBeUndefined();
+  });
+
+  test("a route left before the SDK starts goes first, then the SDK's view", async () => {
+    const page = stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics();
+    navigate(page, "https://x.test/squad");
+    notePageview()?.("Squad");
+    track("companion_link_reset", {});
+    const { sink, captured } = recordingSink();
+    setAnalyticsSink(sink);
+    // The picker's view goes now; the squad's is the SDK's to send, and the
+    // event on the squad page follows it.
+    expect(captured.map((c) => c.properties.$pathname)).toEqual(["/"]);
+    await sdkSendsItsView();
+    expect(captured.map((c) => c.event)).toEqual([
+      "$pageview",
+      "companion_link_reset",
+    ]);
+  });
+
+  test("stops waiting a moment after the page is visible", () => {
+    vi.useFakeTimers();
+    try {
+      stubPage("https://x.test/", "Picker", storage);
+      enableAnalytics();
+      track("companion_link_reset", {});
+      const { sink, captured } = recordingSink();
+      setAnalyticsSink(sink);
+      vi.advanceTimersByTime(999);
+      expect(captured).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(captured.map((c) => c.event)).toEqual(["companion_link_reset"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a page left while waiting sends what it holds as it goes", () => {
+    const page = stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics();
+    track("companion_link_reset", {});
+    const { sink, captured } = recordingSink();
+    setAnalyticsSink(sink);
+    leave(page);
+    expect(captured).toMatchObject([
+      { event: "companion_link_reset", leaving: true },
+    ]);
+    expect(storage.size).toBe(0);
+  });
+
+  test("a sink that counts no view of its own gets the held view too", () => {
+    stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics();
+    track("companion_link_reset", {});
+    const { sink, captured } = recordingSink({ countsLandingView: false });
+    setAnalyticsSink(sink);
+    expect(captured.map((c) => c.event)).toEqual([
+      "$pageview",
+      "companion_link_reset",
+    ]);
+  });
+
+  test("a page restored from the back/forward cache with its SDK running replays the rest as another document's", async () => {
+    const page = stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics();
+    const { sink, captured, replayed } = recordingSink();
+    setAnalyticsSink(sink);
+    await sdkSendsItsView();
+    // The next document, left before its SDK started, handed on its view.
+    storage.set(
+      "analyticsHandoff",
+      JSON.stringify([
+        {
+          event: "$pageview",
+          properties: { $pathname: "/squad" },
+          timestamp: new Date().toISOString(),
+        },
+      ]),
+    );
+    page.dispatchEvent(
+      Object.assign(new Event("pageshow"), { persisted: true }),
+    );
+    expect(replayed).toEqual(["$pageview"]);
+    expect(captured).toEqual([]);
+    expect(storage.size).toBe(0);
+  });
+});
+
+describe("a visitor who opted out", () => {
+  test("keeps nothing for the next page, and drops what an earlier one left", () => {
+    storage.set(
+      "analyticsHandoff",
+      JSON.stringify([
+        {
+          event: "$pageview",
+          properties: { $pathname: "/squad" },
+          timestamp: new Date().toISOString(),
+        },
+      ]),
+    );
+    const page = stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics({ isOptedOut: () => true });
+    track("companion_link_reset", {});
+    leave(page);
+    expect(storage.size).toBe(0);
+  });
+
+  test("an opt-out made on the page is honoured as it is left", () => {
+    let optedOut = false;
+    const page = stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics({ isOptedOut: () => optedOut });
+    track("companion_link_reset", {});
+    optedOut = true;
+    leave(page);
+    expect(storage.size).toBe(0);
+  });
+});
+
+describe("settleView", () => {
   test("puts back the title a handed-off view was seen under", () => {
     const event = {
       event: "$pageview",
       properties: { title: "Picker", __queued_title: "Squad" },
     } as unknown as CaptureResult;
-    settleQueuedTitle(event);
+    settleView(event);
     expect(event.properties).toEqual({ title: "Squad" });
   });
 
-  test("leaves the SDK's own views alone", () => {
+  test("leaves the SDK's own views alone when nothing waits on them", () => {
     const event = {
       event: "$pageview",
       properties: { title: "Picker" },
     } as unknown as CaptureResult;
-    settleQueuedTitle(event);
+    settleView(event);
     expect(event.properties).toEqual({ title: "Picker" });
   });
 });

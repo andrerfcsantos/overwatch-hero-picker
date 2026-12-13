@@ -1,11 +1,12 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import PageviewTracker from "@/components/PageviewTracker";
 import { DesignProvider } from "@/context/DesignContext";
 import { HeroProvider } from "@/context/HeroContext";
 import { PresetProvider } from "@/context/PresetContext";
-import { isOverlayPath } from "@/lib/overlayPath";
+import { isOverlayPath, mayCarryRoomKeys } from "@/lib/overlayPath";
 
 interface SiteChromeProps {
   children: React.ReactNode;
@@ -13,9 +14,24 @@ interface SiteChromeProps {
   navbar: React.ReactNode;
   footer: React.ReactNode;
   extras?: React.ReactNode;
-  /** Third-party analytics (see GoogleAnalytics). */
+  /** Third-party analytics (see GoogleAnalytics), rendered after hydration. */
   analytics?: React.ReactNode;
 }
+
+/**
+ * Whether the URL this document was opened with is free of room keys, read
+ * once: a later route of the visit does not make the landing URL safe, and
+ * Google Analytics, once loaded, stays.
+ */
+let landedWithoutRoomKeys: boolean | undefined;
+function readLandedWithoutRoomKeys(): boolean {
+  landedWithoutRoomKeys ??= !mayCarryRoomKeys(
+    window.location.pathname,
+    window.location.search,
+  );
+  return landedWithoutRoomKeys;
+}
+const subscribeToNothing = () => () => {};
 
 /**
  * Wraps every page in the site's providers, navbar and footer. The stream
@@ -26,6 +42,11 @@ interface SiteChromeProps {
  * would send the room keys in the URL, and no providers, as the hero
  * provider would apply an overlay link's `?d=` to the picker's saved
  * selection.
+ *
+ * Google Analytics is only rendered in the browser, after hydration, and
+ * only when the URL carries no room keys: the static HTML is the same for
+ * every URL that reaches it (the 404 page serves them all), so it cannot
+ * name the gtag script, which would have the browser preload it there too.
  *
  * Such a path is only ever opened directly, never reached through
  * client-side navigation, so the tree never switches shape mid-session.
@@ -38,6 +59,11 @@ export default function SiteChrome({
   analytics,
 }: SiteChromeProps) {
   const pathname = usePathname();
+  const analyticsAllowed = useSyncExternalStore(
+    subscribeToNothing,
+    readLandedWithoutRoomKeys,
+    () => false,
+  );
   if (isOverlayPath(pathname)) return <>{children}</>;
 
   return (
@@ -48,7 +74,7 @@ export default function SiteChrome({
           {children}
           {footer}
           {extras}
-          {analytics}
+          {analyticsAllowed && analytics}
           <PageviewTracker />
         </PresetProvider>
       </HeroProvider>

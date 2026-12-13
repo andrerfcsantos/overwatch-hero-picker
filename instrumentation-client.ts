@@ -1,6 +1,7 @@
 import { enableAnalytics, setAnalyticsSink } from "@/lib/analytics";
 import { whenIdle } from "@/lib/idle";
-import { isOverlayPath } from "@/lib/overlayPath";
+import { beaconOptedOut } from "@/lib/analyticsBeacon";
+import { mayCarryRoomKeys } from "@/lib/overlayPath";
 
 const projectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
@@ -20,15 +21,16 @@ function afterLoadWhenIdle(start: () => void): void {
 // Production builds are guarded in next.config.ts. Anywhere else, a missing
 // token just leaves analytics off, so a dev server runs without PostHog set up.
 // The stream overlay and its companion are not pages of this app: they set up
-// their own, SDK-free analytics (see lib/analyticsBeacon). A path under
-// /overlay only reaches this app as its 404 page, for a mistyped link that
-// may carry room keys, so analytics stays off there (see lib/overlayPath).
-if (isOverlayPath(window.location.pathname)) {
+// their own, SDK-free analytics (see lib/analyticsBeacon). Their links only
+// reach this app as its 404 page, mistyped, and may carry room keys, so
+// analytics stays off on any URL that might (see lib/overlayPath).
+if (mayCarryRoomKeys(window.location.pathname, window.location.search)) {
   // Nothing to count.
 } else if (projectToken && host) {
   // Events tracked meanwhile are queued, not lost, and handed on to the next
   // page if this one is left before the SDK has started.
-  enableAnalytics();
+  // A visitor who opted out has nothing kept for a later page either.
+  enableAnalytics({ isOptedOut: () => optedOut(projectToken) });
   afterLoadWhenIdle(() => {
     void import("@/lib/posthog")
       .then(({ initPosthog }) =>
@@ -42,4 +44,15 @@ if (isOverlayPath(window.location.pathname)) {
   console.info(
     "PostHog is off: set NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN and NEXT_PUBLIC_POSTHOG_HOST to enable it (see .env.example).",
   );
+}
+
+/** Whether the visitor opted out through the SDK, read as it keeps it. */
+function optedOut(token: string): boolean {
+  let storage: Storage | null = null;
+  try {
+    storage = window.localStorage;
+  } catch {
+    // Blocked: the cookie may still say.
+  }
+  return beaconOptedOut(token, storage, document.cookie);
 }

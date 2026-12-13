@@ -25,27 +25,31 @@ export default function PageviewTracker() {
     const setTitle = notePageview();
     if (!setTitle) return;
 
-    // The router sets the new title a little after the route changes.
+    // The router sets the new title a little after the route changes. Only a
+    // title seen while still on this route is this route's: by the time the
+    // visitor has moved on again, the document may show the next one's.
     const initialTitle = document.title;
     let done = false;
-    const finish = () => {
+    const finish = (title: string) => {
       if (done) return;
       done = true;
       observer.disconnect();
       clearTimeout(fallback);
-      setTitle(document.title);
+      setTitle(title);
     };
     const observer = new MutationObserver(() => {
-      if (document.title && document.title !== initialTitle) finish();
+      if (document.title && document.title !== initialTitle) {
+        finish(document.title);
+      }
     });
     observer.observe(document.head, {
       childList: true,
       subtree: true,
       characterData: true,
     });
-    const fallback = setTimeout(finish, TITLE_WAIT_MS);
-    // Moving on again before the title arrives keeps the one there now.
-    return finish;
+    const fallback = setTimeout(() => finish(document.title), TITLE_WAIT_MS);
+    // Moving on again before a new title arrived keeps the one there was.
+    return () => finish(initialTitle);
   }, [pathname]);
 
   return null;

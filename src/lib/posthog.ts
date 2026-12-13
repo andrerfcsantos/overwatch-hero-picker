@@ -21,8 +21,9 @@ import {
   designForPage,
   isStacklessThirdPartyException,
   scrubSecrets,
-  settleQueuedTitle,
+  settleView,
 } from "@/lib/analytics";
+import { keepingCurrentView } from "@/lib/posthogPageview";
 
 export function initPosthog(projectToken: string, host: string): AnalyticsSink {
   posthog.init(projectToken, {
@@ -60,7 +61,7 @@ export function initPosthog(projectToken: string, host: string): AnalyticsSink {
     before_send: (event) => {
       if (!event) return null;
       if (isStacklessThirdPartyException(event)) return null;
-      settleQueuedTitle(event);
+      settleView(event);
       scrubSecrets(event.properties);
       scrubSecrets(event.properties?.$set);
       scrubSecrets(event.properties?.$set_once);
@@ -80,13 +81,34 @@ export function initPosthog(projectToken: string, host: string): AnalyticsSink {
   );
   posthog.register({ design, design_origin: origin });
 
-  return {
+  const capture: AnalyticsSink["capture"] = (
+    event,
+    properties,
+    timestamp,
+    leaving,
+  ) => {
     // Any options object makes the SDK send that event on its own, skipping
     // its batching, so only queued events (which need their time) pass one.
-    capture: (event, properties, timestamp) =>
-      timestamp
-        ? posthog.capture(event, properties, { timestamp })
-        : posthog.capture(event, properties),
+    // A closing page may not finish an ordinary request: those go by beacon.
+    if (!timestamp && !leaving) {
+      posthog.capture(event, properties);
+      return;
+    }
+    posthog.capture(event, properties, {
+      ...(timestamp ? { timestamp } : {}),
+      ...(leaving ? { transport: "sendBeacon" as const } : {}),
+    });
+  };
+
+  return {
+    capture,
     register: (properties) => posthog.register(properties),
+    countsLandingView: true,
+    replay: (calls) =>
+      keepingCurrentView(posthog, () => {
+        for (const { event, properties, timestamp } of calls) {
+          capture(event, { ...properties }, timestamp);
+        }
+      }),
   };
 }
