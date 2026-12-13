@@ -223,9 +223,19 @@ export default function OverlaySetup({
           <ol className="overlay-setup-steps">
             <li>
               In OBS, add a <strong>Browser</strong> source and paste the link
-              as its URL. A source of {SOURCE_SIZES[size].width} ×{" "}
-              {SOURCE_SIZES[size].height} fits the card at this size; place it
-              anywhere on your scene.
+              as its URL. Set its width and height to {SOURCE_SIZES[size].width}{" "}
+              × {SOURCE_SIZES[size].height}, which fits the card at this size;
+              place it anywhere on your scene.
+            </li>
+            <li>
+              To leave more of your computer to the game, tick{" "}
+              <strong>Use custom frame rate</strong> in the source&apos;s
+              properties and set it to 30: the card hardly moves. Keep{" "}
+              <strong>Enable Browser Source Hardware Acceleration</strong> on in
+              OBS&apos;s advanced settings. Ticking{" "}
+              <strong>Shutdown source when not visible</strong> frees the source
+              entirely while you are on another scene, but brings it back with a
+              new hero.
             </li>
 
             {rollMethod === "refresh" && (

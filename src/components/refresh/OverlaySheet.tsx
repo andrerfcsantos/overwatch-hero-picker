@@ -544,6 +544,16 @@ export default function OverlaySheet({
                     <dd>{source.height}</dd>
                   </div>
                 </dl>
+                <p className={styles.text}>
+                  To leave more of your computer to the game, tick{" "}
+                  <strong>Use custom frame rate</strong> in the source&apos;s
+                  properties and set it to 30: the card hardly moves. Keep{" "}
+                  <strong>Browser Source Hardware Acceleration</strong> on in
+                  OBS&apos;s advanced settings. Ticking{" "}
+                  <strong>Shutdown source when not visible</strong> frees the
+                  source entirely while you are on another scene, but brings it
+                  back with a new hero.
+                </p>
                 <p className={styles.fine}>
                   The links stay hidden in case this page is on your stream.
                   Copying works while they are hidden.
