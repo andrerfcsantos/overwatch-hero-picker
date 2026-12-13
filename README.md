@@ -47,6 +47,23 @@ same major so the types match what actually runs.
   - `npm run build` to generate a production build
   - `npm run start` to serve the production build on localhost
 
+### The stream overlay page
+
+`/overlay` runs inside OBS for hours beside a game, and the recommended setup
+reloads it on every roll, so it is not a Next.js page: it is plain TypeScript
+in [`src/overlay`](src/overlay), built by Vite with
+[`vite.overlay.config.ts`](vite.overlay.config.ts) into the same `out/`
+export (`out/overlay.html` and hashed files in `out/_overlay/`). It shares
+everything else with the site through `src/lib`, including the card's markup
+(`src/lib/overlayCard.ts`), which the setup panel's preview renders too.
+
+- `npm run build` runs `next build` and then the overlay build. The overlay
+  build must come second, because `next build` empties `out/`.
+- `npm run overlay:dev` serves the overlay on port 3001, with assets proxied
+  from `npm run dev` on port 3000. `next dev` itself has no `/overlay` page.
+- The overlay and companion pages never load the PostHog SDK; their few events
+  go out as single beacons (`src/lib/analyticsBeacon.ts`).
+
 ## The two designs
 
 The site ships a new design ("refresh"), which is the default, and the classic
