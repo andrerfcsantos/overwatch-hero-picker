@@ -55,5 +55,11 @@ function optedOut(token: string): boolean {
   } catch {
     // Blocked: the cookie may still say.
   }
-  return beaconOptedOut(token, storage, document.cookie);
+  let cookie = "";
+  try {
+    cookie = document.cookie;
+  } catch {
+    // Blocked too (a sandboxed frame): storage alone says.
+  }
+  return beaconOptedOut(token, storage, cookie);
 }

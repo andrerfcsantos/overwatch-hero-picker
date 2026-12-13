@@ -85,17 +85,35 @@ export function restorePreviousView(sdk: unknown, dropped: DroppedView): void {
 }
 
 /**
- * For a `$pageview` whose time was changed in `before_send` (the SDK's own
- * view of the landing page, dated to when the visitor arrived): the SDK
- * noted the time it sent it as the view's start, and would measure the time
- * spent on it (`$prev_pageview_duration`) from then. Moves that to match.
+ * For every `$pageview` as it is sent. The SDK notes each one as the
+ * current view with the time and path it is sent at, and measures the next
+ * view's `$prev_pageview_*` from that. A queued view is sent late, from
+ * whatever route the visitor is on by then, and the SDK's own view of the
+ * landing page is dated back in `before_send` to when the visitor arrived.
+ * Puts the view's own time and path there instead, and takes the time it
+ * was dated back by off the duration the event gives the view before it.
  */
-export function syncCurrentViewTime(sdk: unknown, view: DroppedView): void {
+export function syncCurrentView(sdk: unknown, view: DroppedView): void {
   const state = sdk as PageviewState;
   const manager = state.pageViewManager as Record<string, unknown> | undefined;
   const key = currentViewKey(state);
-  if (!manager || key === undefined || !view.timestamp) return;
+  if (!manager || key === undefined) return;
   const current = manager[key] as Record<string, unknown>;
-  if (current.pageViewId !== view.properties?.$pageview_id) return;
-  manager[key] = { ...current, timestamp: new Date(view.timestamp) };
+  const properties = view.properties ?? {};
+  if (current.pageViewId !== properties.$pageview_id) return;
+  const next = { ...current };
+  if (typeof properties.$pathname === "string") {
+    next.pathname = properties.$pathname;
+  }
+  if (view.timestamp) {
+    const at = new Date(view.timestamp);
+    const noted = current.timestamp;
+    const duration = properties.$prev_pageview_duration;
+    if (noted instanceof Date && typeof duration === "number") {
+      const datedBack = (noted.getTime() - at.getTime()) / 1000;
+      properties.$prev_pageview_duration = Math.max(0, duration - datedBack);
+    }
+    next.timestamp = at;
+  }
+  manager[key] = next;
 }

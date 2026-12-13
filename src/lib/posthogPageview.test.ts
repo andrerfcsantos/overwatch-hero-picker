@@ -3,7 +3,7 @@ import { describe, expect, test } from "vite-plus/test";
 import {
   keepingCurrentView,
   restorePreviousView,
-  syncCurrentViewTime,
+  syncCurrentView,
 } from "./posthogPageview";
 
 /** Shaped like the published SDK, whose bundle minifies the field's name. */
@@ -71,28 +71,45 @@ describe("restorePreviousView", () => {
   });
 });
 
-describe("syncCurrentViewTime", () => {
-  test("moves the current view's start to the time its event was given", () => {
+describe("syncCurrentView", () => {
+  test("gives the current view its own time and path", () => {
     const sdk = fakeSdk();
     sdk.pageViewManager.cu = {
-      pageViewId: "landing",
-      pathname: "/",
+      pageViewId: "home",
+      pathname: "/squad",
       timestamp: new Date(5_000),
     };
-    syncCurrentViewTime(sdk, {
-      properties: { $pageview_id: "landing" },
+    syncCurrentView(sdk, {
+      properties: { $pageview_id: "home", $pathname: "/" },
       timestamp: new Date(0),
     });
     expect(sdk.pageViewManager.cu).toEqual({
-      pageViewId: "landing",
+      pageViewId: "home",
       pathname: "/",
       timestamp: new Date(0),
     });
   });
 
+  test("takes the time a view was dated back by off the one before it", () => {
+    const sdk = fakeSdk();
+    // Sent at 5 s, dated back to 1 s; the view before it started at 0 s.
+    sdk.pageViewManager.cu = {
+      pageViewId: "squad",
+      pathname: "/squad",
+      timestamp: new Date(5_000),
+    };
+    const properties = {
+      $pageview_id: "squad",
+      $pathname: "/squad",
+      $prev_pageview_duration: 5,
+    };
+    syncCurrentView(sdk, { properties, timestamp: new Date(1_000) });
+    expect(properties.$prev_pageview_duration).toBe(1);
+  });
+
   test("leaves another view alone", () => {
     const sdk = fakeSdk({ pageViewId: "other" });
-    syncCurrentViewTime(sdk, {
+    syncCurrentView(sdk, {
       properties: { $pageview_id: "landing" },
       timestamp: new Date(0),
     });
