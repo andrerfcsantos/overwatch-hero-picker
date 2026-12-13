@@ -58,10 +58,20 @@
   }
 }
 
+/* The setup panel's preview renders the card's markup inside this wrapper
+   (see OverlayCard), which must not add a box of its own. */
+.slot {
+  display: contents;
+}
+
 .portrait {
+  display: block;
   width: calc(5.5 * var(--u));
+  /* Over the img's height attribute, which is only there to reserve space. */
+  height: auto;
   flex-shrink: 0;
   aspect-ratio: 180 / 310;
+  object-fit: cover;
   border-radius: calc(0.25 * var(--u));
 }
 
@@ -175,7 +185,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .refresh .card {
+  .card {
     animation: none;
   }
 }
