@@ -7,7 +7,7 @@
 
 @font-face {
   font-family: "Config";
-  src: url("/assets/fonts/ConfigCondensedMedium.otf") format("opentype");
+  src: url("/assets/fonts/ConfigCondensedMedium.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -15,7 +15,7 @@
 
 @font-face {
   font-family: "Config";
-  src: url("/assets/fonts/ConfigCondensedSemiBold.otf") format("opentype");
+  src: url("/assets/fonts/ConfigCondensedSemiBold.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;

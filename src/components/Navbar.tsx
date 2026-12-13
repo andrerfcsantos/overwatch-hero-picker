@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useDesign } from "@/context/DesignContext";
+import DiscordIcon from "./DiscordIcon";
 import styles from "./Navbar.module.css";
 
 const PRIMARY_LINKS = [
@@ -173,13 +174,7 @@ export default function Navbar() {
             rel="noopener noreferrer"
             className="nav-link"
           >
-            <Image
-              className="h-[1.5em] w-auto"
-              src="/assets/imgs/discord.webp"
-              alt="Discord"
-              width={24}
-              height={24}
-            />
+            <DiscordIcon className="h-[1.5em] w-auto" title="Discord" />
           </a>
           <a
             href={COFFEE_URL}
@@ -270,13 +265,7 @@ export default function Navbar() {
                 className={styles.tile}
                 onClick={closeMenu}
               >
-                <Image
-                  className="h-[1.4em] w-auto"
-                  src="/assets/imgs/discord.webp"
-                  alt=""
-                  width={24}
-                  height={24}
-                />
+                <DiscordIcon className="h-[1.4em] w-auto" title="" />
                 Discord
               </a>
             </li>

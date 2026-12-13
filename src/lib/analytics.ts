@@ -1,21 +1,20 @@
 /**
- * The only module that talks to PostHog.
+ * The site's analytics schema, and the only way components send events.
  *
  * Components call {@link track} with an event from {@link EventMap}, so the
  * whole schema lives here and a typo or a stray property is a compile error.
- * Before init (or when the env vars are absent) every call is a silent no-op.
+ * When analytics is off (the env vars are absent) every call is a silent
+ * no-op.
  *
- * The slim build halves the SDK's share of first-load JS, but it ships an empty
- * extension registry — anything not listed in `__extensionClasses` below is
- * simply never constructed, silently. Each bundle here is a loader stub; the
- * heavy payload (rrweb and friends) still arrives lazily from `api_host`.
+ * This module never imports the PostHog SDK, so importing it costs nothing.
+ * Events go to a {@link AnalyticsSink}: the SDK (`./posthog`), loaded after
+ * the page is interactive so its ~220 KB stay off the critical path, or on
+ * the stream overlay pages a tiny beacon (`./analyticsBeacon`), because those
+ * run for hours inside OBS next to a game and must not keep the SDK's timers
+ * and extensions alive there. Events tracked before the sink is ready are
+ * queued and sent, with their original time, once it is.
  */
-import posthog, { type CaptureResult } from "posthog-js/dist/module.slim";
-import {
-  AnalyticsExtensions,
-  ErrorTrackingExtensions,
-  SessionReplayExtensions,
-} from "posthog-js/dist/extension-bundles";
+import type { CaptureResult } from "posthog-js/dist/module.slim";
 import { HeroRole } from "@/types/hero";
 import {
   type Design,
@@ -252,7 +251,61 @@ type EventMap = {
   };
 };
 
-let initialized = false;
+/** Where events end up. Both implementations live in their own modules. */
+export interface AnalyticsSink {
+  capture(
+    event: string,
+    properties: Record<string, unknown>,
+    /** When it happened, for an event that waited in the queue. */
+    timestamp?: Date,
+  ): void;
+  /** Properties stamped on every later event, pageviews included. */
+  register(properties: Record<string, unknown>): void;
+}
+
+/** True once analytics is configured for this page, even before the sink loads. */
+let enabled = false;
+let sink: AnalyticsSink | null = null;
+/** Super properties set before the sink was ready, replayed onto it. */
+let registered: Record<string, unknown> = {};
+/**
+ * Events tracked before the sink was ready, each with the super properties
+ * that applied when it happened: the design can change before the sink loads,
+ * and the sink only learns the latest.
+ */
+const queue: { event: string; properties: object; timestamp: Date }[] = [];
+/**
+ * A page that never gets its sink (the SDK failed to load, say) must not grow
+ * the queue forever. A visit's first moments rarely send more than a handful.
+ */
+const MAX_QUEUED_EVENTS = 100;
+
+/**
+ * Turns analytics on for this page. Events tracked from now on are queued
+ * until {@link setAnalyticsSink} hands over where they go.
+ */
+export function enableAnalytics(): void {
+  enabled = true;
+}
+
+/** Sends everything queued so far, then every later event, to `next`. */
+export function setAnalyticsSink(next: AnalyticsSink): void {
+  enabled = true;
+  sink = next;
+  if (Object.keys(registered).length > 0) next.register(registered);
+  for (const { event, properties, timestamp } of queue.splice(0)) {
+    next.capture(event, { ...properties }, timestamp);
+  }
+}
+
+/** For tests: back to a page that has not set analytics up. */
+export function resetAnalyticsForTests(): void {
+  enabled = false;
+  sink = null;
+  registered = {};
+  queue.length = 0;
+  samplers.clear();
+}
 
 /**
  * Events fired so often that sending each one would dominate the event quota,
@@ -329,15 +382,30 @@ function sampleFor(event: keyof EventMap): SampleProps | null | undefined {
  * view, `view` lets anyone watch it, and `control` lets its holder make the
  * overlay roll.
  */
-const SECRET_PARAMS = ["d", "room", "view", "control"];
-const URL_SECRETS = new RegExp(
-  `([?&](?:${SECRET_PARAMS.join("|")})=)[^&#]+`,
-  "g",
-);
+const SECRET_PARAMS = new Set(["d", "room", "view", "control"]);
+const QUERY_PARAM = /([?&])([^=&#]*)=([^&#]*)/g;
 
-/** A URL with share payloads and room keys replaced by a placeholder. */
+/** A query parameter's name as URLSearchParams reads it, or null if malformed. */
+function paramName(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw.replace(/\+/g, " "));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A URL with share payloads and room keys replaced by a placeholder. Names
+ * are compared decoded, as the pages read them: URLSearchParams takes
+ * `?%64=` for `?d=`, so a link spelled that way still carries a payload.
+ */
 export function redactUrl(value: string): string {
-  return value.replace(URL_SECRETS, "$1REDACTED");
+  return value.replace(QUERY_PARAM, (match, separator, name) => {
+    const decoded = paramName(name);
+    // A name that will not decode is redacted too: better than guessing.
+    if (decoded !== null && !SECRET_PARAMS.has(decoded)) return match;
+    return `${separator}${name}=REDACTED`;
+  });
 }
 
 /** One entry of a `$exception` event's `$exception_list`. */
@@ -374,7 +442,8 @@ const MAX_SCRUB_DEPTH = 8;
  * Redacts share payloads and room keys from every string in an event's
  * properties, at any depth and inside arrays: autocapture puts a clicked
  * link's href in `$elements_chain`, Web Vitals nest the page URL inside each
- * metric, and any property could end up holding a link.
+ * metric, and any property could end up holding a link. Keys too: heatmaps
+ * key `$heatmap_data` by page URL.
  */
 export function scrubSecrets(
   container: unknown,
@@ -389,78 +458,17 @@ export function scrubSecrets(
     const value = record[key];
     if (typeof value === "string") record[key] = redactUrl(value);
     else scrubSecrets(value, depth + 1, seen);
+    const safeKey = redactUrl(key);
+    if (safeKey === key) continue;
+    const scrubbed = record[key];
+    delete record[key];
+    // Two URLs that differ only in their secrets now share a key.
+    const existing = record[safeKey];
+    record[safeKey] =
+      Array.isArray(existing) && Array.isArray(scrubbed)
+        ? [...existing, ...scrubbed]
+        : scrubbed;
   }
-}
-
-export function initAnalytics(projectToken: string, host: string): void {
-  // The overlay and companion pages are the only ones whose own URL carries a
-  // room key. before_send redacts events, but the SDK also keeps the page URL
-  // in its own state (initial person info, session props). There, it masks
-  // these params before storing anything, and that state stays in
-  // localStorage rather than a cookie sent to every owheropicker.com
-  // subdomain. Elsewhere the defaults are unchanged: masking also hides
-  // ad-click ids such as gclid.
-  const onOverlayPage = window.location.pathname.startsWith("/overlay");
-  posthog.init(projectToken, {
-    ...(onOverlayPage && {
-      persistence: "localStorage",
-      mask_personal_data_properties: true,
-      custom_personal_data_properties: SECRET_PARAMS,
-    }),
-    // Every interaction worth counting already has a typed event, so
-    // autocapture only doubled them: each "Randomize Hero" click sent both a
-    // `$autocapture` and a `hero_randomized`, and that pair alone was most of
-    // the event quota. It also takes `$rageclick` with it, which fired almost
-    // only on the Randomize button, where clicking fast is the point. Session
-    // replay records clicks on its own and is unaffected.
-    autocapture: false,
-    // Web Vitals sent nearly two `$web_vitals` events per pageview, for
-    // performance data nobody was reading. Only `web_vitals` is overridden:
-    // replay's network timing still follows the project setting.
-    capture_performance: { web_vitals: false },
-    __extensionClasses: {
-      // Session replay, plus the analytics family (heatmaps and the rest).
-      // Without these the slim build captures pageviews and manual `capture`
-      // calls only.
-      ...SessionReplayExtensions,
-      ...AnalyticsExtensions,
-      // The pair `capture_exceptions` below needs to have any effect.
-      ...ErrorTrackingExtensions,
-    },
-    // `host` is the first-party proxy (r.owheropicker.com), which ad blockers
-    // do not recognize; `ui_host` still has to name the real PostHog app so the
-    // toolbar and its links resolve.
-    api_host: host,
-    ui_host: "https://us.posthog.com",
-    defaults: "2026-08-30",
-    capture_exceptions: true,
-    debug: process.env.NODE_ENV === "development",
-    // Dev events are flagged as internal traffic, but recordings would still
-    // count against the replay quota — so don't record localhost sessions.
-    // The stream overlay sits open in OBS for hours at a time, so recording it
-    // would spend the replay quota on footage of a hero card.
-    disable_session_recording:
-      process.env.NODE_ENV === "development" || onOverlayPage,
-    before_send: (event) => {
-      if (!event) return null;
-      if (isStacklessThirdPartyException(event)) return null;
-      scrubSecrets(event.properties);
-      scrubSecrets(event.properties?.$set);
-      scrubSecrets(event.properties?.$set_once);
-      scrubSecrets(event.$set);
-      scrubSecrets(event.$set_once);
-      return event;
-    },
-  });
-  initialized = true;
-  // Registered before the SDK sends its first pageview, so every event of the
-  // visit says which design it happened under.
-  const { design, origin } = designForPage(
-    window.location.pathname,
-    window.location.search,
-    readDesignChoice(),
-  );
-  registerDesign(design, origin);
 }
 
 /** The design a page is shown in, and where that came from, for analytics. */
@@ -484,16 +492,38 @@ export function designForPage(
  * rolls with `design = refresh`, and how many of them chose it.
  */
 export function registerDesign(design: Design, origin: DesignOrigin): void {
-  if (!initialized) return;
-  posthog.register({ design, design_origin: origin });
+  if (!enabled) return;
+  const properties = { design, design_origin: origin };
+  registered = { ...registered, ...properties };
+  sink?.register(properties);
+}
+
+/** {@link registerDesign} for the page this runs on. */
+export function registerPageDesign(): void {
+  const { design, origin } = designForPage(
+    window.location.pathname,
+    window.location.search,
+    readDesignChoice(),
+  );
+  registerDesign(design, origin);
 }
 
 export function track<E extends keyof EventMap>(
   event: E,
   properties: EventMap[E],
 ): void {
-  if (!initialized) return;
+  if (!enabled) return;
   const sample = sampleFor(event);
   if (sample === null) return;
-  posthog.capture(event, sample ? { ...properties, ...sample } : properties);
+  const payload = sample ? { ...properties, ...sample } : properties;
+  if (sink) {
+    // No timestamp: the SDK batches only captures made without options.
+    sink.capture(event, { ...payload });
+  } else if (queue.length < MAX_QUEUED_EVENTS) {
+    queue.push({
+      event,
+      properties: { ...registered, ...payload },
+      timestamp: new Date(),
+    });
+  }
 }

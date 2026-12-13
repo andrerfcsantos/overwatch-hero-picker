@@ -1,0 +1,64 @@
+/* The page-wide styles the overlay card relies on: the subset of the site's
+   globals.css (and Tailwind's preflight) that reaches the card, and the two
+   font families it draws with. Everything about the card itself is in
+   components/OverlayContent.module.css, shared with the setup's preview. */
+
+@font-face {
+  font-family: "Big Noodle Titling";
+  src:
+    local("Big Noodle Titling"),
+    url("/assets/fonts/big_noodle_titling-webfont.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Config";
+  src: url("/assets/fonts/ConfigCondensedRegular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Config";
+  src: url("/assets/fonts/ConfigCondensedMedium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Config";
+  src: url("/assets/fonts/ConfigCondensedSemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+}
+
+html {
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: "Big Noodle Titling", Arial, Helvetica, sans-serif;
+  color: white;
+}
+
+img {
+  display: block;
+  vertical-align: middle;
+  max-width: 100%;
+  height: auto;
+}

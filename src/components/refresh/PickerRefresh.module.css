@@ -41,6 +41,11 @@
 }
 
 .portrait {
+  /* The width follows the height through the aspect ratio. Set to auto, as
+     the portrait's width attribute would otherwise fix it, and allowed below
+     its file's width, which a flex item is not by default. */
+  width: auto;
+  min-width: 0;
   height: 100%;
   aspect-ratio: 180 / 310;
   border-radius: 0.25rem;

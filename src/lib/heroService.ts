@@ -17,7 +17,7 @@ function randomActivePerkIndex(
 }
 
 export function randomHero(
-  heroPool: Hero[],
+  heroPool: readonly Hero[],
   options: { preventRepeat?: boolean; previousHeroKey?: string } = {},
 ): Hero {
   const { preventRepeat = false, previousHeroKey = "" } = options;

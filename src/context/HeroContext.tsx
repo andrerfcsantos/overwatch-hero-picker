@@ -12,28 +12,17 @@ import {
 } from "react";
 import { track } from "@/lib/analytics";
 import { Hero, HeroRole } from "@/types/hero";
-import { getInitialHeroes } from "@/data/heroes";
-import { getJsonFromLS, setJsonToLS } from "@/lib/localStorage";
+import { setJsonToLS, getJsonFromLS } from "@/lib/localStorage";
+import {
+  defaultSelection,
+  heroesWithSelection,
+  selectionReducer,
+  selectionToJson,
+} from "@/lib/heroSelection";
 import { tryDecodeShare } from "@/lib/share/codec";
 import { PickerPreset } from "@/lib/share/types";
 import { readShareParam, stripShareParam } from "@/lib/share/urls";
-
-interface HeroState {
-  heroes: Record<string, Hero>;
-}
-
-type HeroAction =
-  | { type: "TOGGLE_HERO"; key: string }
-  | { type: "SET_ROLE_SELECTED"; role: HeroRole; selected: boolean }
-  | { type: "SELECT_JUST_ROLE"; role: HeroRole }
-  | { type: "SELECT_ALL" }
-  | { type: "UNSELECT_ALL" }
-  | { type: "SET_HERO_STATUS"; key: string; selected: boolean }
-  | { type: "SET_SELECTIONS"; selected: Set<string> }
-  | {
-      type: "RESTORE_SELECTIONS";
-      selections: { key: string; selected: boolean }[];
-    };
+import { useDebouncedWrite } from "@/hooks/useDebouncedWrite";
 
 interface HeroContextValue {
   heroes: Hero[];
@@ -61,87 +50,35 @@ interface HeroContextValue {
 
 const HeroContext = createContext<HeroContextValue | null>(null);
 
-function heroReducer(state: HeroState, action: HeroAction): HeroState {
-  switch (action.type) {
-    case "TOGGLE_HERO": {
-      const hero = state.heroes[action.key];
-      if (!hero) return state;
-      return {
-        heroes: {
-          ...state.heroes,
-          [action.key]: { ...hero, selected: !hero.selected },
-        },
-      };
-    }
-    case "SET_ROLE_SELECTED": {
-      const updated = { ...state.heroes };
-      for (const key in updated) {
-        if (updated[key].role === action.role) {
-          updated[key] = { ...updated[key], selected: action.selected };
-        }
-      }
-      return { heroes: updated };
-    }
-    case "SELECT_JUST_ROLE": {
-      const updated = { ...state.heroes };
-      for (const key in updated) {
-        updated[key] = {
-          ...updated[key],
-          selected: updated[key].role === action.role,
-        };
-      }
-      return { heroes: updated };
-    }
-    case "SELECT_ALL": {
-      const updated = { ...state.heroes };
-      for (const key in updated) {
-        updated[key] = { ...updated[key], selected: true };
-      }
-      return { heroes: updated };
-    }
-    case "UNSELECT_ALL": {
-      const updated = { ...state.heroes };
-      for (const key in updated) {
-        updated[key] = { ...updated[key], selected: false };
-      }
-      return { heroes: updated };
-    }
-    case "SET_HERO_STATUS": {
-      const hero = state.heroes[action.key];
-      if (!hero) return state;
-      return {
-        heroes: {
-          ...state.heroes,
-          [action.key]: { ...hero, selected: action.selected },
-        },
-      };
-    }
-    case "SET_SELECTIONS": {
-      const updated = { ...state.heroes };
-      for (const key in updated) {
-        updated[key] = { ...updated[key], selected: action.selected.has(key) };
-      }
-      return { heroes: updated };
-    }
-    case "RESTORE_SELECTIONS": {
-      const updated = { ...state.heroes };
-      for (const { key, selected } of action.selections) {
-        if (updated[key]) {
-          updated[key] = { ...updated[key], selected };
-        }
-      }
-      return { heroes: updated };
-    }
-    default:
-      return state;
+/**
+ * Saved on a short delay: a few quick clicks on heroes are one write, not
+ * one each. The hook writes what is held when the page goes away.
+ */
+function saveSelection(selection: ReadonlySet<string>) {
+  try {
+    setJsonToLS("selectedHeroes", selectionToJson(selection));
+  } catch {
+    // Storage can be full or blocked; the selection still works this visit.
   }
 }
 
-const initialState: HeroState = { heroes: getInitialHeroes() };
-
 export function HeroProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(heroReducer, initialState);
-  const hydrated = useRef(false);
+  const [selection, dispatch] = useReducer(
+    selectionReducer,
+    undefined,
+    defaultSelection,
+  );
+  /**
+   * State, not a ref, so the persist effect below first sees it true in the
+   * same render as the restored selection.
+   */
+  const [hydrated, setHydrated] = useState(false);
+  /**
+   * Set when the selection was just read from storage (or there was nothing
+   * there), so it is not written back: that write would land 300 ms later and
+   * could undo an edit another tab saved in the meantime.
+   */
+  const restoredFromStorage = useRef(false);
   const [sharedPreset, setSharedPreset] = useState<PickerPreset | null>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const replacedSelections = useRef<{ key: string; selected: boolean }[]>([]);
@@ -175,12 +112,15 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
           invalid_reason: shared.reason,
         });
       }
+      // Hydrating always re-runs the persist effect below, which clears this.
+      restoredFromStorage.current = true;
       if (saved && Array.isArray(saved)) {
         dispatch({ type: "RESTORE_SELECTIONS", selections: saved });
       }
     }
 
-    hydrated.current = true;
+    // oxlint-disable-next-line react-hooks/set-state-in-effect -- localStorage and the URL are only read after mount
+    setHydrated(true);
   }, []);
 
   const undoSharedPreset = useCallback(() => {
@@ -197,20 +137,18 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
   const dismissSharedPreset = useCallback(() => setNoticeOpen(false), []);
 
   // Persist to localStorage on changes (skip initial render)
+  const persist = useDebouncedWrite(saveSelection);
   useEffect(() => {
-    if (!hydrated.current) return;
-    const selections = Object.values(state.heroes).map((h) => ({
-      key: h.key,
-      selected: h.selected,
-    }));
-    setJsonToLS("selectedHeroes", selections);
-  }, [state.heroes]);
+    if (!hydrated) return;
+    if (restoredFromStorage.current) {
+      restoredFromStorage.current = false;
+      return;
+    }
+    persist(selection);
+  }, [selection, hydrated, persist]);
 
-  const heroes = useMemo(
-    () =>
-      Object.values(state.heroes).sort((a, b) => a.name.localeCompare(b.name)),
-    [state.heroes],
-  );
+  // Sorted once, at module scope; only `selected` follows the selection.
+  const heroes = useMemo(() => heroesWithSelection(selection), [selection]);
 
   const getByRole = useCallback(
     (role: HeroRole) => heroes.filter((h) => h.role === role),
@@ -228,8 +166,8 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
   );
 
   const getHeroSelected = useCallback(
-    (key: string) => state.heroes[key]?.selected ?? false,
-    [state.heroes],
+    (key: string) => selection.has(key),
+    [selection],
   );
 
   const toggleHero = useCallback(

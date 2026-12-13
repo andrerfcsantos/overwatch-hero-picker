@@ -19,6 +19,7 @@ import {
   sharePath,
   shareUrl,
 } from "@/lib/share/urls";
+import { useWarmPortraits, warmPortrait } from "@/components/HeroPortrait";
 
 const heroByKey = new Map(getAllHeroes().map((hero) => [hero.key, hero]));
 
@@ -33,6 +34,8 @@ type ViewState =
       /** True once the visitor has rolled for themselves. */
       ownRoll: boolean;
     };
+
+const NO_KEYS: string[] = [];
 
 /**
  * A shared roll: the hero somebody sent, the pool and settings it came from,
@@ -146,6 +149,19 @@ export function useSharedHero() {
       });
     }
   }, [view, publish]);
+
+  // The hero sent is fetched as soon as the link is read, so a sealed roll
+  // turns over onto its picture rather than an empty frame. Then, after each
+  // roll, a few from the pool a reroll draws from (see useWarmPortraits).
+  const showPortrait = view.status === "ready" && view.picker.showPortrait;
+  const sentKey = view.status === "ready" ? view.heroKey : null;
+  useEffect(() => {
+    if (showPortrait && sentKey && heroByKey.has(sentKey)) {
+      warmPortrait(sentKey);
+    }
+  }, [showPortrait, sentKey]);
+  const poolKeys = useMemo(() => pool.map((hero) => hero.key), [pool]);
+  useWarmPortraits(showPortrait ? poolKeys : NO_KEYS, heroRolls);
 
   if (view.status !== "ready") return view;
 

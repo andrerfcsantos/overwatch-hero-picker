@@ -15,7 +15,12 @@ import {
 import { heroPerks } from "./heroPerks";
 import { spritePositions } from "./spriteMap";
 
-const heroAssetsDir = path.join(process.cwd(), "public/assets/imgs/heroes");
+/** The icons are sprite sources only; portraits are also served one by one. */
+const heroIconsDir = path.join(process.cwd(), "images/heroes/icons");
+const heroPortraitsDir = path.join(
+  process.cwd(),
+  "public/assets/imgs/heroes/portraits",
+);
 
 /**
  * Snapshot of the published share index space. Share links encode hero indices
@@ -193,12 +198,10 @@ describe("hero data", () => {
   test("has sprite map entries and webp assets for every hero", () => {
     for (const key of heroKeys) {
       expect(spritePositions[key]).toBeDefined();
-      expect(
-        fs.existsSync(path.join(heroAssetsDir, "icons", `${key}.webp`)),
-      ).toBe(true);
-      expect(
-        fs.existsSync(path.join(heroAssetsDir, "portraits", `${key}.webp`)),
-      ).toBe(true);
+      expect(fs.existsSync(path.join(heroIconsDir, `${key}.webp`))).toBe(true);
+      expect(fs.existsSync(path.join(heroPortraitsDir, `${key}.webp`))).toBe(
+        true,
+      );
     }
   });
 });

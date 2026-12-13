@@ -91,11 +91,8 @@
   transform-origin: 0 0;
 }
 
-/* The card slides in on stream. Here it would replay on every change of size
-   or look, which is noise. */
-.source > div {
-  animation: none;
-}
+/* The card's entrance is turned off for the preview in
+   OverlayContent.module.css (.scaled .card). */
 
 .stageNote {
   margin: 0.75rem 0 0;

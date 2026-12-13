@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { ROLES } from "@/data/heroes";
 import type { Picker } from "@/hooks/usePicker";
 import RoleSpriteIcon from "@/components/RoleSpriteIcon";
 import ShareButton from "@/components/ShareButton";
 import SharedPresetNotice from "@/components/SharedPresetNotice";
-import SpriteIcon from "@/components/SpriteIcon";
+import HeroPortrait from "@/components/HeroPortrait";
 import FeedbackBanner from "./FeedbackBanner";
 import HeroPool from "./HeroPool";
 import { useResultIntoView } from "./scroll";
@@ -50,6 +50,18 @@ export default function PickerRefresh({ picker }: { picker: Picker }) {
     : "";
   const perksShown = showPerks && perkLabels !== null;
 
+  // A new object only when the roll or an option changes, not on every render.
+  const overlayPreview = useMemo(
+    () => ({
+      hero: selectedHero,
+      perks: perkLabels,
+      showPortrait,
+      showPerks,
+      nonRepeating: nonRepeatingMode,
+    }),
+    [selectedHero, perkLabels, showPortrait, showPerks, nonRepeatingMode],
+  );
+
   // Read out after a roll the visitor asked for, and says which kind it was.
   // The opening hero is on the page when it loads, so it is not announced as
   // news.
@@ -81,10 +93,10 @@ export default function PickerRefresh({ picker }: { picker: Picker }) {
           <>
             {showPortrait && (
               <div className={styles.portraitFrame}>
-                <SpriteIcon
+                <HeroPortrait
                   key={heroCount}
                   heroKey={selectedHero.key}
-                  type="portrait"
+                  priority
                   className={`${styles.portrait} ${ui.land}`}
                   alt={`${selectedHero.name} portrait`}
                 />
@@ -212,13 +224,7 @@ export default function PickerRefresh({ picker }: { picker: Picker }) {
           currentHeroKey={selectedHero?.key ?? null}
           buildPresetUrl={buildPresetUrl}
           buildOverlayUrl={buildOverlayUrl}
-          overlayPreview={{
-            hero: selectedHero,
-            perks: perkLabels,
-            showPortrait,
-            showPerks,
-            nonRepeating: nonRepeatingMode,
-          }}
+          overlayPreview={overlayPreview}
         />
       </div>
     </main>

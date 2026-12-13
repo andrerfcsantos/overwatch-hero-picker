@@ -2,6 +2,33 @@
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
 
+# The stream overlay's JS and CSS (vite.overlay.config.ts), hashed by Vite.
+/_overlay/*
+  Cache-Control: public,max-age=31536000,immutable
+
+# Sprite sheets carry a hash of their content in their name
+# (scripts/generate-sprites.ts), so a new sheet is a new URL.
+/assets/imgs/sprites/*
+  Cache-Control: public,max-age=31536000,immutable
+
+# Everything else under /assets keeps its name across deploys: fonts,
+# portraits, icons, logos. A week fresh, then a month of serving the cached
+# copy while it revalidates in the background, instead of a round trip per
+# file on every visit. Cloudflare merges the headers of every rule a path
+# matches, so these name their folders rather than /assets/*, which would
+# also match the sprites above.
+/assets/fonts/*
+  Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
+
+/assets/imgs/heroes/*
+  Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
+
+/assets/imgs/logo/*
+  Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
+
+/assets/imgs/navbar/*
+  Cache-Control: public,max-age=604800,stale-while-revalidate=2592000
+
 # Next's metadata image routes emit extensionless files, so static-asset
 # serving can't infer their MIME type. Set it explicitly or social scrapers
 # reject the image.

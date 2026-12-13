@@ -103,9 +103,9 @@ export function overlayDesignFromSearch(search: string): Design {
 
 /** Fonts only the new design uses, fetched early for visitors who are on it. */
 const REFRESH_FONTS = [
-  "/assets/fonts/ConfigCondensedRegular.otf",
-  "/assets/fonts/ConfigCondensedMedium.otf",
-  "/assets/fonts/ConfigCondensedSemiBold.otf",
+  "/assets/fonts/ConfigCondensedRegular.woff2",
+  "/assets/fonts/ConfigCondensedMedium.woff2",
+  "/assets/fonts/ConfigCondensedSemiBold.woff2",
 ];
 
 /**
@@ -117,4 +117,4 @@ const REFRESH_FONTS = [
  * {@link overlayDesignFromSearch} instead: OBS has no saved choice, so the
  * default would otherwise restyle overlays already on stream.
  */
-export const DESIGN_BOOT_SCRIPT = `(function(){var d=${JSON.stringify(DEFAULT_DESIGN)};try{var p=location.pathname;if(p.length>1&&p.charAt(p.length-1)==="/")p=p.slice(0,-1);if(${JSON.stringify(LINK_DESIGN_PATHS)}.indexOf(p)>=0){var q=new URLSearchParams(location.search).get(${JSON.stringify(OVERLAY_DESIGN_PARAM)});d=${DESIGNS.map((design) => `q===${JSON.stringify(design)}`).join("||")}?q:"classic"}else{var s=localStorage.getItem(${JSON.stringify(DESIGN_STORAGE_KEY)});if(${DESIGNS.map((design) => `s===${JSON.stringify(design)}`).join("||")})d=s}}catch(e){}document.documentElement.dataset.design=d;if(d==="refresh"){${JSON.stringify(REFRESH_FONTS)}.forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="font";l.type="font/otf";l.crossOrigin="anonymous";l.href=h;document.head.appendChild(l)})}})();`;
+export const DESIGN_BOOT_SCRIPT = `(function(){var d=${JSON.stringify(DEFAULT_DESIGN)};try{var p=location.pathname;if(p.length>1&&p.charAt(p.length-1)==="/")p=p.slice(0,-1);if(${JSON.stringify(LINK_DESIGN_PATHS)}.indexOf(p)>=0){var q=new URLSearchParams(location.search).get(${JSON.stringify(OVERLAY_DESIGN_PARAM)});d=${DESIGNS.map((design) => `q===${JSON.stringify(design)}`).join("||")}?q:"classic"}else{var s=localStorage.getItem(${JSON.stringify(DESIGN_STORAGE_KEY)});if(${DESIGNS.map((design) => `s===${JSON.stringify(design)}`).join("||")})d=s}}catch(e){}document.documentElement.dataset.design=d;if(d==="refresh"){${JSON.stringify(REFRESH_FONTS)}.forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="font";l.type="font/woff2";l.crossOrigin="anonymous";l.href=h;document.head.appendChild(l)})}})();`;
