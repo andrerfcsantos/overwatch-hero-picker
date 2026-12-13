@@ -442,7 +442,8 @@ const MAX_SCRUB_DEPTH = 8;
  * Redacts share payloads and room keys from every string in an event's
  * properties, at any depth and inside arrays: autocapture puts a clicked
  * link's href in `$elements_chain`, Web Vitals nest the page URL inside each
- * metric, and any property could end up holding a link.
+ * metric, and any property could end up holding a link. Keys too: heatmaps
+ * key `$heatmap_data` by page URL.
  */
 export function scrubSecrets(
   container: unknown,
@@ -457,6 +458,16 @@ export function scrubSecrets(
     const value = record[key];
     if (typeof value === "string") record[key] = redactUrl(value);
     else scrubSecrets(value, depth + 1, seen);
+    const safeKey = redactUrl(key);
+    if (safeKey === key) continue;
+    const scrubbed = record[key];
+    delete record[key];
+    // Two URLs that differ only in their secrets now share a key.
+    const existing = record[safeKey];
+    record[safeKey] =
+      Array.isArray(existing) && Array.isArray(scrubbed)
+        ? [...existing, ...scrubbed]
+        : scrubbed;
   }
 }
 

@@ -27,7 +27,7 @@ function environment(storage = memoryStorage(), cookie = "") {
       host: "www.owheropicker.com",
       pathname: "/overlay/companion",
     },
-    cookie,
+    cookie: () => cookie,
     send: (url, body) => {
       sent.push({ url, body: JSON.parse(body) });
       return true;
@@ -136,5 +136,15 @@ describe("opting out", () => {
     sink.capture("overlay_opened", {} as never);
     expect(sent).toEqual([]);
     expect(storage.data.has(BEACON_ID_STORAGE_KEY)).toBe(false);
+  });
+
+  test("stops sending once the visitor opts out in another tab", () => {
+    const storage = memoryStorage();
+    const { env, sent } = environment(storage);
+    const sink = createBeaconSink("tok", "https://r.example.com", env);
+    sink.capture("companion_opened", { valid: true, can_roll: true });
+    storage.setItem("__ph_opt_in_out_tok", "0");
+    sink.capture("companion_opened", { valid: true, can_roll: true });
+    expect(sent).toHaveLength(1);
   });
 });

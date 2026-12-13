@@ -161,6 +161,24 @@ describe("scrubSecrets in nested payloads", () => {
   });
 });
 
+describe("scrubSecrets on keys", () => {
+  test("redacts URLs used as keys, as in heatmap data", () => {
+    const properties: Record<string, unknown> = {
+      $heatmap_data: {
+        "https://owheropicker.com/share/hero?d=SECRET1": [{ x: 1 }],
+        "https://owheropicker.com/share/hero?d=SECRET2": [{ x: 2 }],
+        "https://owheropicker.com/squad": [{ x: 3 }],
+      },
+    };
+    scrubSecrets(properties);
+    expect(JSON.stringify(properties)).not.toContain("SECRET");
+    expect(properties.$heatmap_data).toEqual({
+      "https://owheropicker.com/share/hero?d=REDACTED": [{ x: 1 }, { x: 2 }],
+      "https://owheropicker.com/squad": [{ x: 3 }],
+    });
+  });
+});
+
 describe("createSampler", () => {
   /** A random source that replays `values`, for deterministic tests. */
   function replay(values: number[]): () => number {

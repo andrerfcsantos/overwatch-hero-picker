@@ -18,8 +18,8 @@ type BeaconStorage = Pick<Storage, "getItem" | "setItem">;
 export interface BeaconEnvironment {
   storage: BeaconStorage | null;
   location: Pick<Location, "origin" | "host" | "pathname">;
-  /** document.cookie, where the SDK can keep a visitor's opt-out. */
-  cookie: string;
+  /** Reads document.cookie, where the SDK can keep a visitor's opt-out. */
+  cookie: () => string;
   /** Posts one body; true when the browser took it. */
   send: (url: string, body: string) => boolean;
   randomId: () => string;
@@ -77,7 +77,7 @@ function defaultEnvironment(): BeaconEnvironment {
   return {
     storage: browserStorage(),
     location: window.location,
-    cookie: documentCookie(),
+    cookie: documentCookie,
     send,
     randomId,
   };
@@ -167,11 +167,12 @@ export function createBeaconSink(
   host: string,
   env: BeaconEnvironment = defaultEnvironment(),
 ): AnalyticsSink {
-  if (beaconOptedOut(projectToken, env.storage, env.cookie)) {
-    // No id is stored and nothing is sent.
-    return { register() {}, capture() {} };
-  }
-  const distinctId = beaconDistinctId(projectToken, env.storage, env.randomId);
+  // Read again before every event, as the SDK does: the visitor can opt out
+  // in another tab while a companion stays open for hours.
+  const optedOut = () =>
+    beaconOptedOut(projectToken, env.storage, env.cookie());
+  // Made on the first event sent, so an opted-out visitor never gets one.
+  let distinctId: string | null = null;
   const url = `${host.replace(/\/+$/, "")}/e/`;
   let superProperties: Record<string, unknown> = {};
 
@@ -180,6 +181,9 @@ export function createBeaconSink(
       superProperties = { ...superProperties, ...properties };
     },
     capture(event, properties, timestamp) {
+      // No id is stored and nothing is sent.
+      if (optedOut()) return;
+      distinctId ??= beaconDistinctId(projectToken, env.storage, env.randomId);
       const merged: Record<string, unknown> = {
         ...superProperties,
         ...properties,

@@ -71,7 +71,8 @@ const WARM_PER_ROLL = 3;
  * instead of an empty frame. A few per roll, never the whole roster up front:
  * most visits roll a handful of times.
  *
- * Only `roll` asks for more: the pool is read when that happens, so editing
+ * Only a roll asks for more, or the pool appearing (after hydration, or when
+ * portraits are turned on): the pool is read when that happens, so editing
  * the selection between rolls fetches nothing. An empty pool (portraits are
  * hidden) warms nothing.
  */
@@ -80,6 +81,7 @@ export function useWarmPortraits(poolKeys: readonly string[], roll: number) {
   useEffect(() => {
     pool.current = poolKeys;
   });
+  const hasPool = poolKeys.length > 0;
 
   useEffect(() => {
     const candidates = pool.current.filter((key) => !warmed.has(key));
@@ -99,5 +101,6 @@ export function useWarmPortraits(poolKeys: readonly string[], roll: number) {
     }
     const id = setTimeout(warm, 1000);
     return () => clearTimeout(id);
-  }, [roll]);
+    // hasPool only marks when to run; the pool itself is read from the ref.
+  }, [roll, hasPool]);
 }
