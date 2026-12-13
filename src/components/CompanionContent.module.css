@@ -33,6 +33,7 @@
 }
 
 .dot {
+  position: relative;
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 50%;
@@ -43,9 +44,19 @@
   color: #4ade80;
 }
 
-.live .dot {
-  box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6);
-  animation: pulse 1.8s ease-out infinite;
+/* The ring that pulses out of the dot when the overlay goes live. It animates
+   only transform and opacity, which the compositor handles without
+   repainting, and only a few times: this page often sits on a screen of the
+   PC running the game, and a box-shadow pulsing forever repainted it on the
+   CPU sixty times a second, for as long as the stream lasted. */
+.live .dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(74, 222, 128, 0.6);
+  opacity: 0;
+  animation: pulse 1.8s ease-out 5;
 }
 
 .idle {
@@ -57,13 +68,19 @@
 }
 
 @keyframes pulse {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
   to {
-    box-shadow: 0 0 0 0.5rem rgba(74, 222, 128, 0);
+    opacity: 0;
+    /* The dot plus 0.5rem all round, as the box-shadow ring it replaces. */
+    transform: scale(calc(1.55 / 0.55));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .live .dot,
+  .live .dot::after,
   .card {
     animation: none;
   }
@@ -89,7 +106,10 @@
 
 .portrait {
   width: min(220px, 48vw, 32vh);
+  /* Over the img's height attribute, which only reserves space. */
+  height: auto;
   aspect-ratio: 180 / 310;
+  object-fit: cover;
   border-radius: 0.5rem;
 }
 

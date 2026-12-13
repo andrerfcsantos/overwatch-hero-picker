@@ -6,6 +6,7 @@ import { getAllHeroes } from "@/data/heroes";
 import { overlayDesignFromSearch } from "@/lib/design";
 import { perksFromIndices } from "@/lib/heroService";
 import { readRawParam } from "@/lib/overlay";
+import { heroPortraitSrc } from "@/lib/overlayCard";
 import {
   RoomConnectionStatus,
   RoomSocket,
@@ -22,7 +23,6 @@ import {
   parseViewerMessage,
 } from "@/lib/rooms/protocol";
 import RoleSpriteIcon from "./RoleSpriteIcon";
-import SpriteIcon from "./SpriteIcon";
 import styles from "./CompanionContent.module.css";
 
 const heroByKey = new Map(getAllHeroes().map((hero) => [hero.key, hero]));
@@ -52,6 +52,19 @@ function timeAgo(then: number, now: number): string {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   return `${hours} h ago`;
+}
+
+/**
+ * "Rolled 2 min ago", kept honest by its own timer: ticking in the page would
+ * re-render the whole card every ten seconds for one line of text.
+ */
+function RolledAgo({ rolledAt }: { rolledAt: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 10_000);
+    return () => clearInterval(timer);
+  }, []);
+  return <p className={styles.when}>Rolled {timeAgo(rolledAt, now)}</p>;
 }
 
 /** Keeps a phone's screen on while the page is visible. Best effort. */
@@ -100,7 +113,6 @@ function useWakeLock(active: boolean) {
  */
 export default function CompanionContent() {
   const [view, setView] = useState<ViewState>({ status: "loading" });
-  const [now, setNow] = useState(() => Date.now());
   // Like the overlay, this page is opened on a device that does not know the
   // streamer's design, so its link says which one to wear.
   const [refresh, setRefresh] = useState(false);
@@ -212,12 +224,6 @@ export default function CompanionContent() {
     );
   };
 
-  // Keeps "rolled 2 min ago" honest.
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 10_000);
-    return () => clearInterval(timer);
-  }, []);
-
   useWakeLock(view.status === "ready");
 
   const roll = view.status === "ready" ? view.roll : undefined;
@@ -275,11 +281,16 @@ export default function CompanionContent() {
 
       {hero && roll ? (
         <div key={view.rolls} className={styles.card} data-hero={hero.key}>
-          <SpriteIcon
-            heroKey={hero.key}
-            type="portrait"
+          {/* next/image cannot optimise a static export; this file is already
+              the small one. */}
+          {/* oxlint-disable-next-line nextjs/no-img-element */}
+          <img
             className={styles.portrait}
+            src={heroPortraitSrc(hero.key)}
+            width={180}
+            height={310}
             alt={`${hero.name} portrait`}
+            decoding="async"
           />
           <h1 className={styles.name}>
             <RoleSpriteIcon
@@ -309,7 +320,7 @@ export default function CompanionContent() {
                 <span className={styles.majorPerk}>{perks.major}</span>
               </p>
             ))}
-          <p className={styles.when}>Rolled {timeAgo(roll.rolledAt, now)}</p>
+          <RolledAgo rolledAt={roll.rolledAt} />
         </div>
       ) : roll ? (
         // A hero this page does not know: it was loaded before a site update
