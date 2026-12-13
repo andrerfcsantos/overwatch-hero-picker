@@ -20,6 +20,12 @@
   padding: 16px;
 }
 
+/* The card slides in on stream. In the preview it would replay on every
+   change of size or look, which is noise. */
+.scaled .card {
+  animation: none;
+}
+
 .root {
   position: fixed;
   top: 0;

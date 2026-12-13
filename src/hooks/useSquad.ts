@@ -69,6 +69,7 @@ interface SquadSetup {
  */
 export function useSquad() {
   const [mounted, setMounted] = useState(false);
+  const restoredFromStorage = useRef(false);
   const [squadSize, setSquadSize] = useState(5);
   const [configs, setConfigs] = useState<SlotConfig[]>([]);
   const [heroes, setHeroes] = useState<(Hero | null)[]>([]);
@@ -140,16 +141,26 @@ export function useSquad() {
           invalid_reason: shared.reason,
         });
       }
+      // What was just read needs no writing back; see persistConfigs below.
+      restoredFromStorage.current = true;
       applySetup(saved);
     }
 
     setMounted(true);
   }, [applySetup]);
 
-  // Persist configs when they change
+  // Persist configs when they change. Not the ones just restored from
+  // storage: that write would land 300 ms later and could undo an edit another
+  // tab saved in the meantime. Mounting always re-runs this effect, which
+  // clears the flag.
   const persistConfigs = useDebouncedWrite(saveConfigs);
   useEffect(() => {
-    if (mounted) persistConfigs(configs);
+    if (!mounted) return;
+    if (restoredFromStorage.current) {
+      restoredFromStorage.current = false;
+      return;
+    }
+    persistConfigs(configs);
   }, [configs, mounted, persistConfigs]);
 
   // The latest roll and setup, for the per-player handlers below. Reading them

@@ -99,6 +99,22 @@ describe("redactUrl", () => {
     );
   });
 
+  test("hides keys whose names are percent- or plus-encoded", () => {
+    expect(
+      redactUrl(
+        "https://owheropicker.com/overlay?%64=A&%72oom=B&%76iew=C&%63ontrol=D&size=xl",
+      ),
+    ).toBe(
+      "https://owheropicker.com/overlay?%64=REDACTED&%72oom=REDACTED&%76iew=REDACTED&%63ontrol=REDACTED&size=xl",
+    );
+  });
+
+  test("hides a key whose name cannot be decoded", () => {
+    expect(redactUrl("https://owheropicker.com/?%E0%A4%A=x")).toBe(
+      "https://owheropicker.com/?%E0%A4%A=REDACTED",
+    );
+  });
+
   test("leaves look-alike params alone", () => {
     const url = "https://owheropicker.com/?id=1&preview=2&roomy=3";
     expect(redactUrl(url)).toBe(url);

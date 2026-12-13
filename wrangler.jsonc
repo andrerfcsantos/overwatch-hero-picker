@@ -4,10 +4,11 @@
   "compatibility_date": "2026-08-08",
   // The stream overlay is built apart from Next.js (vite.overlay.config.ts)
   // into the same out/ directory; `npm run build` does both. This is the
-  // safety net for a deploy whose build ran `next build` alone: without it,
-  // /overlay would 404 for every streamer.
+  // safety net for a deploy whose build ran `next build` alone (without it,
+  // /overlay would 404 for every streamer), or no build at all (the overlay
+  // build alone would make an out/ holding nothing but the overlay).
   "build": {
-    "command": "test -f out/overlay.html || npm run overlay:build",
+    "command": "if [ ! -f out/index.html ]; then npm run build; elif [ ! -f out/overlay.html ]; then npm run overlay:build; fi",
   },
   "assets": {
     "directory": "out",

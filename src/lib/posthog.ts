@@ -78,8 +78,12 @@ export function initPosthog(projectToken: string, host: string): AnalyticsSink {
   posthog.register({ design, design_origin: origin });
 
   return {
+    // Any options object makes the SDK send that event on its own, skipping
+    // its batching, so only queued events (which need their time) pass one.
     capture: (event, properties, timestamp) =>
-      posthog.capture(event, properties, { timestamp }),
+      timestamp
+        ? posthog.capture(event, properties, { timestamp })
+        : posthog.capture(event, properties),
     register: (properties) => posthog.register(properties),
   };
 }

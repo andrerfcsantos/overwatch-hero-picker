@@ -59,8 +59,10 @@ everything else with the site through `src/lib`, including the card's markup
 
 - `npm run build` runs `next build` and then the overlay build. The overlay
   build must come second, because `next build` empties `out/`.
-- `npm run overlay:dev` serves the overlay on port 3001, with assets proxied
-  from `npm run dev` on port 3000. `next dev` itself has no `/overlay` page.
+- `next dev` has no `/overlay` page. To work on the overlay, run
+  `npm run dev` (port 3000) and `npm run overlay:dev` (port 3001) together,
+  then open the site on **port 3001**: it serves `/overlay` itself and passes
+  every other request to Next.js, so the setup panel's overlay links work.
 - The overlay and companion pages never load the PostHog SDK; their few events
   go out as single beacons (`src/lib/analyticsBeacon.ts`).
 
@@ -128,14 +130,19 @@ rolling, while OBS hotkeys carry on.
 Deploy the relay before a site release that changes the protocol: a newer
 companion page talking to an older relay is cut off when it asks for a roll.
 
-| Command                | What it does                                                        |
-| ---------------------- | ------------------------------------------------------------------- |
-| `npm run rooms:dev`    | Runs the relay locally on port 8787, allowing `npm run dev` origins |
-| `npm run rooms:check`  | Generates the Worker's runtime types and type-checks it             |
-| `npm run rooms:deploy` | Deploys the relay and its `rooms.owheropicker.com` custom domain    |
+| Command                | What it does                                                      |
+| ---------------------- | ----------------------------------------------------------------- |
+| `npm run rooms:dev`    | Runs the relay locally on port 8787, allowing ports 3000 and 3001 |
+| `npm run rooms:check`  | Generates the Worker's runtime types and type-checks it           |
+| `npm run rooms:deploy` | Deploys the relay and its `rooms.owheropicker.com` custom domain  |
 
-To try the companion locally, run `npm run rooms:dev`, then start the site
-with `NEXT_PUBLIC_ROOMS_URL=ws://127.0.0.1:8787 npm run dev`.
+To try the companion locally, run `npm run rooms:dev`, then start both
+servers with the relay's address and open the site on port 3001:
+
+```bash
+NEXT_PUBLIC_ROOMS_URL=ws://127.0.0.1:8787 npm run dev
+NEXT_PUBLIC_ROOMS_URL=ws://127.0.0.1:8787 npm run overlay:dev
+```
 
 Deploying needs Wrangler logged in to the Cloudflare account that owns
 `owheropicker.com` (`npx wrangler login`). The first deploy creates the

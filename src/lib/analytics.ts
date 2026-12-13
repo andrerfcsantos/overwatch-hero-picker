@@ -256,7 +256,8 @@ export interface AnalyticsSink {
   capture(
     event: string,
     properties: Record<string, unknown>,
-    timestamp: Date,
+    /** When it happened, for an event that waited in the queue. */
+    timestamp?: Date,
   ): void;
   /** Properties stamped on every later event, pageviews included. */
   register(properties: Record<string, unknown>): void;
@@ -267,7 +268,11 @@ let enabled = false;
 let sink: AnalyticsSink | null = null;
 /** Super properties set before the sink was ready, replayed onto it. */
 let registered: Record<string, unknown> = {};
-/** Events tracked before the sink was ready. */
+/**
+ * Events tracked before the sink was ready, each with the super properties
+ * that applied when it happened: the design can change before the sink loads,
+ * and the sink only learns the latest.
+ */
 const queue: { event: string; properties: object; timestamp: Date }[] = [];
 /**
  * A page that never gets its sink (the SDK failed to load, say) must not grow
@@ -377,15 +382,30 @@ function sampleFor(event: keyof EventMap): SampleProps | null | undefined {
  * view, `view` lets anyone watch it, and `control` lets its holder make the
  * overlay roll.
  */
-const SECRET_PARAMS = ["d", "room", "view", "control"];
-const URL_SECRETS = new RegExp(
-  `([?&](?:${SECRET_PARAMS.join("|")})=)[^&#]+`,
-  "g",
-);
+const SECRET_PARAMS = new Set(["d", "room", "view", "control"]);
+const QUERY_PARAM = /([?&])([^=&#]*)=([^&#]*)/g;
 
-/** A URL with share payloads and room keys replaced by a placeholder. */
+/** A query parameter's name as URLSearchParams reads it, or null if malformed. */
+function paramName(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw.replace(/\+/g, " "));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A URL with share payloads and room keys replaced by a placeholder. Names
+ * are compared decoded, as the pages read them: URLSearchParams takes
+ * `?%64=` for `?d=`, so a link spelled that way still carries a payload.
+ */
 export function redactUrl(value: string): string {
-  return value.replace(URL_SECRETS, "$1REDACTED");
+  return value.replace(QUERY_PARAM, (match, separator, name) => {
+    const decoded = paramName(name);
+    // A name that will not decode is redacted too: better than guessing.
+    if (decoded !== null && !SECRET_PARAMS.has(decoded)) return match;
+    return `${separator}${name}=REDACTED`;
+  });
 }
 
 /** One entry of a `$exception` event's `$exception_list`. */
@@ -485,10 +505,14 @@ export function track<E extends keyof EventMap>(
   const sample = sampleFor(event);
   if (sample === null) return;
   const payload = sample ? { ...properties, ...sample } : properties;
-  const timestamp = new Date();
   if (sink) {
-    sink.capture(event, { ...payload }, timestamp);
+    // No timestamp: the SDK batches only captures made without options.
+    sink.capture(event, { ...payload });
   } else if (queue.length < MAX_QUEUED_EVENTS) {
-    queue.push({ event, properties: payload, timestamp });
+    queue.push({
+      event,
+      properties: { ...registered, ...payload },
+      timestamp: new Date(),
+    });
   }
 }

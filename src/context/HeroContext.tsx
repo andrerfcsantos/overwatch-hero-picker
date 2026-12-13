@@ -69,6 +69,12 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
     defaultSelection,
   );
   const hydrated = useRef(false);
+  /**
+   * Set when the selection was just read back from storage, so the change it
+   * makes is not written back: that write would land 300 ms later and could
+   * undo an edit another tab saved in the meantime.
+   */
+  const restoredFromStorage = useRef(false);
   const [sharedPreset, setSharedPreset] = useState<PickerPreset | null>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
   const replacedSelections = useRef<{ key: string; selected: boolean }[]>([]);
@@ -103,6 +109,8 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
         });
       }
       if (saved && Array.isArray(saved)) {
+        // Always a new state, so the persist effect below runs and clears this.
+        restoredFromStorage.current = true;
         dispatch({ type: "RESTORE_SELECTIONS", selections: saved });
       }
     }
@@ -127,6 +135,10 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
   const persist = useDebouncedWrite(saveSelection);
   useEffect(() => {
     if (!hydrated.current) return;
+    if (restoredFromStorage.current) {
+      restoredFromStorage.current = false;
+      return;
+    }
     persist(selection);
   }, [selection, persist]);
 

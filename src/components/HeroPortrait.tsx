@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { heroPortraitSrc } from "@/lib/portraits";
 
 /** Portraits already asked for this visit; each is fetched at most once. */
@@ -71,12 +71,18 @@ const WARM_PER_ROLL = 3;
  * instead of an empty frame. A few per roll, never the whole roster up front:
  * most visits roll a handful of times.
  *
- * `roll` changes with every roll, which is what asks for the next few. An
- * empty pool (portraits are hidden) warms nothing.
+ * Only `roll` asks for more: the pool is read when that happens, so editing
+ * the selection between rolls fetches nothing. An empty pool (portraits are
+ * hidden) warms nothing.
  */
 export function useWarmPortraits(poolKeys: readonly string[], roll: number) {
+  const pool = useRef(poolKeys);
   useEffect(() => {
-    const candidates = poolKeys.filter((key) => !warmed.has(key));
+    pool.current = poolKeys;
+  });
+
+  useEffect(() => {
+    const candidates = pool.current.filter((key) => !warmed.has(key));
     if (candidates.length === 0) return;
     const warm = () => {
       for (let i = 0; i < WARM_PER_ROLL && candidates.length > 0; i++) {
@@ -93,5 +99,5 @@ export function useWarmPortraits(poolKeys: readonly string[], roll: number) {
     }
     const id = setTimeout(warm, 1000);
     return () => clearTimeout(id);
-  }, [poolKeys, roll]);
+  }, [roll]);
 }

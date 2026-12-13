@@ -22,7 +22,7 @@ function environment(storage = memoryStorage()) {
   const env: BeaconEnvironment = {
     storage,
     location: {
-      href: "https://www.owheropicker.com/overlay/companion?view=SECRETVIEW&look=refresh",
+      origin: "https://www.owheropicker.com",
       host: "www.owheropicker.com",
       pathname: "/overlay/companion",
     },
@@ -78,11 +78,22 @@ describe("createBeaconSink", () => {
       token: "tok",
       distinct_id: "id-1",
       $pathname: "/overlay/companion",
+      $current_url: "https://www.owheropicker.com/overlay/companion",
       $process_person_profile: false,
     });
   });
 
-  test("never sends the room keys in the page URL or in properties", () => {
+  test("stamps live events with the time they are sent", () => {
+    const { env, sent } = environment();
+    const sink = createBeaconSink("tok", "https://r.example.com", env);
+    const before = Date.now();
+    sink.capture("overlay_opened", {} as never);
+    const sentAt = Date.parse(sent[0].body.timestamp as string);
+    expect(sentAt).toBeGreaterThanOrEqual(before);
+    expect(sentAt).toBeLessThanOrEqual(Date.now());
+  });
+
+  test("never sends the room keys, in the page URL or in properties", () => {
     const { env, sent } = environment();
     const sink = createBeaconSink("tok", "https://r.example.com", env);
     sink.capture(
@@ -91,12 +102,14 @@ describe("createBeaconSink", () => {
         valid: true,
         can_roll: true,
         link: "https://x/overlay?room=SECRETROOM",
+        encoded: "https://x/overlay?%72oom=ENCODEDROOM",
       } as never,
       new Date(),
     );
     const json = JSON.stringify(sent[0].body);
     expect(json).not.toContain("SECRETVIEW");
     expect(json).not.toContain("SECRETROOM");
-    expect(json).toContain("view=REDACTED");
+    expect(json).not.toContain("ENCODEDROOM");
+    expect(json).toContain("room=REDACTED");
   });
 });

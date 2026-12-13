@@ -8,7 +8,7 @@
  * with `sendBeacon` and nothing stays running afterwards. No pageviews, no
  * session replay, no exception capture, no person profiles.
  */
-import { type AnalyticsSink, redactUrl, scrubSecrets } from "@/lib/analytics";
+import { type AnalyticsSink, scrubSecrets } from "@/lib/analytics";
 
 /** This page's own id, kept so a streamer's overlay counts as one visitor. */
 export const BEACON_ID_STORAGE_KEY = "overlayAnalyticsId";
@@ -17,7 +17,7 @@ type BeaconStorage = Pick<Storage, "getItem" | "setItem">;
 
 export interface BeaconEnvironment {
   storage: BeaconStorage | null;
-  location: Pick<Location, "href" | "host" | "pathname">;
+  location: Pick<Location, "origin" | "host" | "pathname">;
   /** Posts one body; true when the browser took it. */
   send: (url: string, body: string) => boolean;
   randomId: () => string;
@@ -131,7 +131,9 @@ export function createBeaconSink(
         ...properties,
         token: projectToken,
         distinct_id: distinctId,
-        $current_url: redactUrl(env.location.href),
+        // Without the query: every parameter these pages take is either a
+        // secret or already an event property (the design).
+        $current_url: `${env.location.origin}${env.location.pathname}`,
         $host: env.location.host,
         $pathname: env.location.pathname,
         $lib: "web-beacon",
@@ -143,7 +145,7 @@ export function createBeaconSink(
         JSON.stringify({
           event,
           properties: merged,
-          timestamp: timestamp.toISOString(),
+          timestamp: (timestamp ?? new Date()).toISOString(),
           uuid: env.randomId(),
         }),
       );

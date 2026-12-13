@@ -13,7 +13,7 @@ function recordingSink() {
   const captured: {
     event: string;
     properties: Record<string, unknown>;
-    timestamp: Date;
+    timestamp: Date | undefined;
   }[] = [];
   const registered: Record<string, unknown>[] = [];
   const sink: AnalyticsSink = {
@@ -48,11 +48,27 @@ describe("track before and after the sink is ready", () => {
     ]);
     expect(captured[1].properties).toEqual({ enabled: true });
     for (const { timestamp } of captured) {
-      expect(timestamp.getTime()).toBeLessThanOrEqual(queuedAt.getTime());
+      expect(timestamp!.getTime()).toBeLessThanOrEqual(queuedAt.getTime());
     }
 
+    // Live events carry no time of their own, so the SDK can batch them.
     track("companion_link_reset", {});
     expect(captured).toHaveLength(3);
+    expect(captured[2].timestamp).toBeUndefined();
+  });
+
+  test("keeps the design a queued event was tracked under", () => {
+    enableAnalytics();
+    registerDesign("classic", "default");
+    track("companion_link_reset", {});
+    registerDesign("refresh", "chosen");
+
+    const { sink, captured } = recordingSink();
+    setAnalyticsSink(sink);
+    expect(captured[0].properties).toMatchObject({
+      design: "classic",
+      design_origin: "default",
+    });
   });
 
   test("replays designs registered while waiting, and forwards later ones", () => {
