@@ -23,6 +23,7 @@ import { tryDecodeShare } from "@/lib/share/codec";
 import { PickerPreset } from "@/lib/share/types";
 import { readShareParam, stripShareParam } from "@/lib/share/urls";
 import { useDebouncedWrite } from "@/hooks/useDebouncedWrite";
+import { mayCarryRoomKeys } from "@/lib/overlayPath";
 
 interface HeroContextValue {
   heroes: Hero[];
@@ -91,7 +92,14 @@ export function HeroProvider({ children }: { children: React.ReactNode }) {
     const raw = readShareParam(window.location.search);
     const shared = tryDecodeShare(raw);
 
-    if (shared.ok && shared.payload.kind === "picker-preset") {
+    // An overlay or companion link mistyped onto the site carries a payload
+    // too, and must not replace the picker's saved selection.
+    const overlayLink = mayCarryRoomKeys(
+      window.location.pathname,
+      window.location.search,
+    );
+
+    if (shared.ok && shared.payload.kind === "picker-preset" && !overlayLink) {
       replacedSelections.current = Array.isArray(saved) ? saved : [];
       dispatch({
         type: "SET_SELECTIONS",

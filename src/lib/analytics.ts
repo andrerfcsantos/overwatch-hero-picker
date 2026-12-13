@@ -868,15 +868,17 @@ export function track<E extends keyof EventMap>(
   properties: EventMap[E],
 ): void {
   if (!enabled) return;
+  // Held only with consent: what happens while the visitor has opted out is
+  // not sent should they opt back in before the SDK starts, nor counted
+  // towards the sampling of what comes after.
+  if (!sink && optedOut()) return;
   const sample = sampleFor(event);
   if (sample === null) return;
   const payload = sample ? { ...properties, ...sample } : properties;
   if (sink) {
     // No timestamp: the SDK batches only captures made without options.
     sink.capture(event, { ...payload });
-  } else if (queue.length < MAX_QUEUED_EVENTS && !optedOut()) {
-    // Held only with consent: what happens while the visitor has opted out
-    // is not sent should they opt back in before the SDK starts.
+  } else if (queue.length < MAX_QUEUED_EVENTS) {
     queue.push({
       event,
       properties: { ...pageContext(), ...registered, ...payload },

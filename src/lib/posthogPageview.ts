@@ -48,3 +48,38 @@ export function keepingCurrentView(sdk: unknown, send: () => void): void {
     if (manager && key !== undefined) manager[key] = saved;
   }
 }
+
+/** As much of a captured event as {@link restorePreviousView} reads. */
+interface DroppedView {
+  properties?: Record<string, unknown>;
+  timestamp?: Date;
+}
+
+/**
+ * For a `$pageview` dropped in `before_send`: the SDK made it the current
+ * view as it captured it, so later events would be tied to a view that was
+ * never sent. Puts back the one before it, as the event itself describes it.
+ */
+export function restorePreviousView(sdk: unknown, dropped: DroppedView): void {
+  const state = sdk as PageviewState;
+  const manager = state.pageViewManager as Record<string, unknown> | undefined;
+  const key = currentViewKey(state);
+  if (!manager || key === undefined) return;
+  const properties = dropped.properties ?? {};
+  const id = properties.$prev_pageview_id;
+  if (typeof id !== "string") {
+    manager[key] = undefined;
+    return;
+  }
+  const pathname = properties.$prev_pageview_pathname;
+  const duration = properties.$prev_pageview_duration;
+  const at = dropped.timestamp ? new Date(dropped.timestamp).getTime() : NaN;
+  manager[key] = {
+    pathname: typeof pathname === "string" ? pathname : "",
+    pageViewId: id,
+    timestamp:
+      typeof duration === "number" && !Number.isNaN(at)
+        ? new Date(at - duration * 1000)
+        : undefined,
+  };
+}

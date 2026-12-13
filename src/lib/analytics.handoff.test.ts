@@ -424,6 +424,24 @@ describe("a visitor who opted out", () => {
     expect(captured.map((c) => c.event)).toEqual(["companion_link_opened"]);
   });
 
+  test("what happens while opted out does not count towards sampling", () => {
+    let optedOut = true;
+    stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics({ isOptedOut: () => optedOut });
+    track("keyboard_shortcut_used", { key: "r" });
+    optedOut = false;
+    track("keyboard_shortcut_used", { key: "r" });
+    const { sink, captured } = recordingSink();
+    setAnalyticsSink(sink);
+    // The first roll with consent is the page's first, always sent.
+    expect(captured).toMatchObject([
+      {
+        event: "keyboard_shortcut_used",
+        properties: { sample_weight: 1, page_occurrence: 1 },
+      },
+    ]);
+  });
+
   test("an opt-out made on the page is honoured as it is left", () => {
     let optedOut = false;
     const page = stubPage("https://x.test/", "Picker", storage);
