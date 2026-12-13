@@ -6,7 +6,7 @@ import type { Picker } from "@/hooks/usePicker";
 import RoleSpriteIcon from "@/components/RoleSpriteIcon";
 import ShareButton from "@/components/ShareButton";
 import SharedPresetNotice from "@/components/SharedPresetNotice";
-import SpriteIcon from "@/components/SpriteIcon";
+import HeroPortrait from "@/components/HeroPortrait";
 import FeedbackBanner from "./FeedbackBanner";
 import HeroPool from "./HeroPool";
 import { useResultIntoView } from "./scroll";
@@ -93,10 +93,10 @@ export default function PickerRefresh({ picker }: { picker: Picker }) {
           <>
             {showPortrait && (
               <div className={styles.portraitFrame}>
-                <SpriteIcon
+                <HeroPortrait
                   key={heroCount}
                   heroKey={selectedHero.key}
-                  type="portrait"
+                  priority
                   className={`${styles.portrait} ${ui.land}`}
                   alt={`${selectedHero.name} portrait`}
                 />

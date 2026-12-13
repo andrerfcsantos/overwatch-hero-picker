@@ -6,6 +6,7 @@ import { ROLES } from "@/data/heroes";
 import { SHARED_HERO_ERRORS, type SharedHero } from "@/hooks/useSharedHero";
 import RoleSpriteIcon from "@/components/RoleSpriteIcon";
 import ShareButton from "@/components/ShareButton";
+import HeroPortrait from "@/components/HeroPortrait";
 import SpriteIcon from "@/components/SpriteIcon";
 import FeedbackBanner from "./FeedbackBanner";
 import SealedCard from "./SealedCard";
@@ -112,10 +113,10 @@ export default function SharedHeroRefresh({ shared }: { shared: SharedHero }) {
                   // tell by its colours and shape, so nothing of it is drawn.
                   <SealedCard className={styles.portrait} />
                 ) : (
-                  <SpriteIcon
+                  <HeroPortrait
                     key={heroRolls}
                     heroKey={hero.key}
-                    type="portrait"
+                    priority
                     className={`${styles.portrait} ${unveiling ? styles.unveil : ""} ${heroRolls > 0 ? ui.land : ""}`}
                     alt={`${hero.name} portrait`}
                   />

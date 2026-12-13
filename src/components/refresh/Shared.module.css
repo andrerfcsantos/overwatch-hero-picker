@@ -71,6 +71,10 @@
 }
 
 .portrait {
+  /* As on the picker: the width follows the height, whatever the image's
+     width attribute says. */
+  width: auto;
+  min-width: 0;
   height: 100%;
   aspect-ratio: 180 / 310;
   border-radius: 0.25rem;

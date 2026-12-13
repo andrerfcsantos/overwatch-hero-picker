@@ -11,6 +11,7 @@ import {
 import SharedHeroRefresh from "./refresh/SharedHeroRefresh";
 import RoleSpriteIcon from "./RoleSpriteIcon";
 import ShareButton from "./ShareButton";
+import HeroPortrait from "./HeroPortrait";
 import SpriteIcon from "./SpriteIcon";
 import styles from "./SharedContent.module.css";
 
@@ -30,7 +31,7 @@ export default function SharedHeroContent() {
 
 function SharedHeroClassic({ shared: view }: { shared: SharedHero }) {
   const [poolOpen, setPoolOpen] = useState(false);
-  const portraitRef = useRef<HTMLDivElement>(null);
+  const portraitRef = useRef<HTMLImageElement>(null);
   const heroRolls = view.status === "ready" ? view.heroRolls : 0;
 
   // Replays the portrait's entrance on each roll the visitor asks for.
@@ -83,10 +84,10 @@ function SharedHeroClassic({ shared: view }: { shared: SharedHero }) {
       {hero ? (
         <div className={`result-card ${styles.resultCard}`}>
           {view.picker.showPortrait && (
-            <SpriteIcon
+            <HeroPortrait
               ref={portraitRef}
               heroKey={hero.key}
-              type="portrait"
+              priority
               className={`${styles.portrait} hero-portrait-animate`}
               alt={`${hero.name} portrait`}
             />

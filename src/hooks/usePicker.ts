@@ -18,6 +18,9 @@ import { shareUrl } from "@/lib/share/urls";
 import { OverlaySize, overlayPicker, overlayUrl } from "@/lib/overlay";
 import type { Design } from "@/lib/design";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { useWarmPortraits } from "@/components/HeroPortrait";
+
+const NO_KEYS: string[] = [];
 
 /**
  * Everything the random hero page does, without any of how it looks: the roll,
@@ -259,6 +262,15 @@ export function usePicker() {
     p: handleNewPerks,
     ...presetShortcuts,
   });
+
+  // The pool a reroll draws from, as handleRandomHero builds it. A few of its
+  // portraits are fetched ahead after each roll, so the next one is likely to
+  // be in the cache when it lands; none while portraits are hidden.
+  const poolKeys = useMemo(() => {
+    const selected = heroes.filter((hero) => hero.selected);
+    return (selected.length > 0 ? selected : heroes).map((hero) => hero.key);
+  }, [heroes]);
+  useWarmPortraits(mounted && showPortrait ? poolKeys : NO_KEYS, heroCount);
 
   // Memoized, so views can hand it on without redrawing what it feeds.
   const perkLabels = useMemo(
