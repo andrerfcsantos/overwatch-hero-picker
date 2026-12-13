@@ -1,6 +1,7 @@
 # https://developers.cloudflare.com/workers/static-assets/headers
 # Rules whose paths overlap get their headers merged, so keep the paths below
-# disjoint: no catch-all rule, and folders named rather than /assets/*.
+# disjoint for each header: no catch-all rule, and folders named rather than
+# /assets/*. (The overlay's Referrer-Policy overlaps only Cache-Control rules.)
 /_next/static/*
   Cache-Control: public,max-age=31536000,immutable
 
@@ -89,6 +90,17 @@
   Cache-Control: public,max-age=0,must-revalidate
 /overlay/companion.html
   Cache-Control: public,max-age=0,must-revalidate
+
+# The overlay's and companion's links carry room keys (and the overlay's a
+# share payload), and with the default policy a page opened from one would
+# get the whole URL as its referrer, for its analytics to send on. Only the
+# origin is passed on. /overlay/* also covers a mistyped link under it. A
+# mistyped link anywhere else lands on the 404 page, which sets the same
+# policy as it starts (instrumentation-client).
+/overlay
+  Referrer-Policy: strict-origin
+/overlay/*
+  Referrer-Policy: strict-origin
 
 # Next's metadata image routes emit extensionless files, so static-asset
 # serving can't infer their MIME type. Set it explicitly or social scrapers

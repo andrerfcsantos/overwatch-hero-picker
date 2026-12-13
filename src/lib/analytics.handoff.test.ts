@@ -57,27 +57,28 @@ function recordingSink({ countsLandingView = true } = {}) {
     leaving?: boolean;
   }[] = [];
   const replayed: string[] = [];
+  const registered: Record<string, unknown>[] = [];
   const sink: AnalyticsSink = {
     capture: (event, properties, timestamp, leaving) =>
       captured.push({ event, properties, timestamp, leaving }),
-    register: () => {},
+    register: (properties) => registered.push(properties),
     countsLandingView,
     replay: (calls) => {
       for (const call of calls) replayed.push(call.event);
     },
   };
-  return { sink, captured, replayed };
+  return { sink, captured, replayed, registered };
 }
 
 /** The SDK sends the view of the page it started on, as `before_send` sees it. */
-async function sdkSendsItsView(): Promise<CaptureResult> {
+async function sdkSendsItsView(): Promise<CaptureResult & { kept: boolean }> {
   const event = {
     event: "$pageview",
     properties: { title: "SDK" },
   } as unknown as CaptureResult;
-  settleView(event);
+  const kept = settleView(event);
   await Promise.resolve();
-  return event;
+  return Object.assign(event, { kept });
 }
 
 let storage: Map<string, string>;
@@ -314,17 +315,41 @@ describe("tying events to the SDK's own view", () => {
     }
   });
 
-  test("a page left while waiting sends what it holds as it goes", () => {
+  test("a page left while waiting sends its view and what happened on it as it goes", async () => {
     const page = stubPage("https://x.test/", "Picker", storage);
     enableAnalytics();
     track("companion_link_reset", {});
     const { sink, captured } = recordingSink();
     setAnalyticsSink(sink);
-    leave(page);
+    leave(page, true);
     expect(captured).toMatchObject([
+      { event: "$pageview", leaving: true, properties: { $pathname: "/" } },
       { event: "companion_link_reset", leaving: true },
     ]);
     expect(storage.size).toBe(0);
+    // Back from the back/forward cache, the SDK's own view of the page would
+    // count it twice; the views after it are counted as usual.
+    expect((await sdkSendsItsView()).kept).toBe(false);
+    expect((await sdkSendsItsView()).kept).toBe(true);
+  });
+
+  test("a design switched to while waiting reaches the SDK for later events", async () => {
+    stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics();
+    registerDesign("classic", "default");
+    const { sink, captured, registered } = recordingSink();
+    setAnalyticsSink(sink);
+    expect(registered).toEqual([
+      { design: "classic", design_origin: "default" },
+    ]);
+    registerDesign("refresh", "chosen");
+    track("companion_link_reset", {});
+    await sdkSendsItsView();
+    expect(registered.at(-1)).toEqual({
+      design: "refresh",
+      design_origin: "chosen",
+    });
+    expect(captured[0].properties).toMatchObject({ design: "refresh" });
   });
 
   test("a sink that counts no view of its own gets the held view too", () => {
@@ -382,6 +407,21 @@ describe("a visitor who opted out", () => {
     track("companion_link_reset", {});
     leave(page);
     expect(storage.size).toBe(0);
+  });
+
+  test("what happens while opted out is not sent after opting back in", () => {
+    let optedOut = true;
+    const page = stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics({ isOptedOut: () => optedOut });
+    track("companion_link_reset", {});
+    navigate(page, "https://x.test/squad");
+    expect(notePageview()).toBeNull();
+    optedOut = false;
+    track("companion_link_opened", {});
+    const { sink, captured } = recordingSink();
+    setAnalyticsSink(sink);
+    // Nothing held for the SDK's view to wait on: it counts the page itself.
+    expect(captured.map((c) => c.event)).toEqual(["companion_link_opened"]);
   });
 
   test("an opt-out made on the page is honoured as it is left", () => {

@@ -2,26 +2,49 @@
  * Kept apart from lib/posthog so it can be tested without the SDK.
  */
 
-/** The part of the SDK's pageview state {@link keepingCurrentView} saves. */
+/** As much of the SDK as {@link keepingCurrentView} uses. */
 interface PageviewState {
-  pageViewManager?: { _currentPageview?: unknown };
+  getPageViewId?: () => string | undefined;
+  pageViewManager?: object;
+}
+
+/**
+ * The field of the SDK's pageview manager holding its current view, found by
+ * value: the published bundles minify its name (`_currentPageview` in the
+ * source), but the view itself keeps its `pageViewId`, which the public
+ * `getPageViewId()` reads.
+ */
+function currentViewKey(sdk: PageviewState): string | undefined {
+  const manager = sdk.pageViewManager as Record<string, unknown> | undefined;
+  const id = sdk.getPageViewId?.();
+  if (!manager || id === undefined) return undefined;
+  return Object.keys(manager).find((key) => {
+    const value = manager[key];
+    return (
+      typeof value === "object" &&
+      value !== null &&
+      (value as { pageViewId?: unknown }).pageViewId === id
+    );
+  });
 }
 
 /**
  * Runs `send` and puts the SDK's current view back as it was: each
  * `$pageview` captured becomes the view the SDK ties later events to, and a
- * view sent on another document's behalf is not this page's. The SDK keeps
- * this state on an internal field; should it ever move, events after a
- * back/forward are tied to the replayed view, as without this.
+ * view sent on another document's behalf is not this page's. Should the SDK
+ * ever keep this state differently, events after a back/forward are tied to
+ * the replayed view, as without this.
  */
 export function keepingCurrentView(sdk: unknown, send: () => void): void {
-  const manager = (sdk as PageviewState).pageViewManager;
-  const saved = manager?._currentPageview;
+  const state = sdk as PageviewState;
+  const manager = state.pageViewManager as Record<string, unknown> | undefined;
+  const before = currentViewKey(state);
+  const saved = before === undefined ? undefined : manager?.[before];
   try {
     send();
   } finally {
-    if (manager && "_currentPageview" in manager) {
-      manager._currentPageview = saved;
-    }
+    // Looked up again: with no view before, only now is there one to find.
+    const key = currentViewKey(state) ?? before;
+    if (manager && key !== undefined) manager[key] = saved;
   }
 }

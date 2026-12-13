@@ -61,7 +61,7 @@ export function initPosthog(projectToken: string, host: string): AnalyticsSink {
     before_send: (event) => {
       if (!event) return null;
       if (isStacklessThirdPartyException(event)) return null;
-      settleView(event);
+      if (!settleView(event)) return null;
       scrubSecrets(event.properties);
       scrubSecrets(event.properties?.$set);
       scrubSecrets(event.properties?.$set_once);

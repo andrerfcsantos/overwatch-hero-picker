@@ -345,6 +345,12 @@ let onSdkPageview: (() => void) | null = null;
  * the time it sends it, which can be after events queued on the page.
  */
 let viewLeftToSdkAt: Date | null = null;
+/**
+ * Set when the view left to the SDK was sent on its behalf, the page going
+ * away first: the SDK's own view of the page, should it still come, would
+ * count it twice.
+ */
+let sdkViewAlreadySent = false;
 /** How long after the page is visible to stop waiting for the SDK's view. */
 const SDK_VIEW_WAIT_MS = 1000;
 
@@ -397,10 +403,14 @@ export function enableAnalytics({
   pageId = Math.random().toString(36).slice(2);
   // What earlier pages could not send goes first, then this page's view.
   const inherited = takeHandoff();
-  if (!optedOut()) queue.unshift(...inherited);
-  currentView = heldView();
-  queue.push(currentView);
-  trimQueue();
+  // Opted out, nothing is held at all: should the visitor opt back in before
+  // the SDK starts, it counts the page itself.
+  if (!optedOut()) {
+    queue.unshift(...inherited);
+    currentView = heldView();
+    queue.push(currentView);
+    trimQueue();
+  }
   window.addEventListener("pagehide", handOff);
   window.addEventListener("pageshow", takeBackHandoff);
 }
@@ -414,6 +424,7 @@ export function enableAnalytics({
  */
 export function notePageview(): ((title: string) => void) | null {
   if (!enabled || sink || finishWaiting || !watchingForHandoff) return null;
+  if (optedOut()) return null;
   if (currentView?.properties.$pathname === window.location.pathname) {
     return null;
   }
@@ -457,13 +468,27 @@ export function setAnalyticsSink(next: AnalyticsSink): void {
     flush(next, queue.splice(0));
     return;
   }
-  viewLeftToSdkAt = queue[own].timestamp;
+  const leftToSdk = queue[own];
+  viewLeftToSdkAt = leftToSdk.timestamp;
   flush(next, queue.splice(0, own + 1).slice(0, own));
+  const registeredAtStart = registered;
   finishWaiting = (leaving = false) => {
     finishWaiting = null;
     onSdkPageview = null;
     viewLeftToSdkAt = null;
     sink = next;
+    // A design switched to while waiting: the queued events carry it, but
+    // the SDK must learn it for the events from here on.
+    if (registered !== registeredAtStart) next.register(registered);
+    // Leaving before the SDK sent its view (it waits for the page to be
+    // visible, so a tab hidden while the SDK started never sends one): the
+    // view goes first, as the events on it happened there. Should the page
+    // come back from the back/forward cache, the SDK's own view of it is
+    // then dropped (see settleView).
+    if (leaving) {
+      flush(next, [leftToSdk], true);
+      sdkViewAlreadySent = true;
+    }
     flush(next, queue.splice(0), leaving);
   };
   // After the capture that sent it has finished, so these follow it.
@@ -597,18 +622,23 @@ function readHandoff(): QueuedEvent[] {
  * For the SDK's `before_send`. Puts back the title a queued view was seen
  * under, over the one PostHog stamps on it as it is sent. The SDK's own view
  * of the page it started on is dated to when the visitor arrived, and lets
- * the events queued after it go.
+ * the events queued after it go. False for an event to drop: the SDK's own
+ * view of a page whose view was already sent for it.
  */
-export function settleView(event: CaptureResult): void {
+export function settleView(event: CaptureResult): boolean {
   const { properties } = event;
   if (properties && QUEUED_TITLE in properties) {
     properties.title = properties[QUEUED_TITLE];
     delete properties[QUEUED_TITLE];
+  } else if (event.event === "$pageview" && sdkViewAlreadySent) {
+    sdkViewAlreadySent = false;
+    return false;
   } else if (event.event === "$pageview" && onSdkPageview) {
     if (viewLeftToSdkAt) event.timestamp = viewLeftToSdkAt;
     viewLeftToSdkAt = null;
     onSdkPageview();
   }
+  return true;
 }
 
 /** For tests: back to a page that has not set analytics up. */
@@ -624,6 +654,7 @@ export function resetAnalyticsForTests(): void {
   finishWaiting = null;
   onSdkPageview = null;
   viewLeftToSdkAt = null;
+  sdkViewAlreadySent = false;
   if (watchingForHandoff && typeof window !== "undefined") {
     window.removeEventListener("pagehide", handOff);
     window.removeEventListener("pageshow", takeBackHandoff);
@@ -843,7 +874,9 @@ export function track<E extends keyof EventMap>(
   if (sink) {
     // No timestamp: the SDK batches only captures made without options.
     sink.capture(event, { ...payload });
-  } else if (queue.length < MAX_QUEUED_EVENTS) {
+  } else if (queue.length < MAX_QUEUED_EVENTS && !optedOut()) {
+    // Held only with consent: what happens while the visitor has opted out
+    // is not sent should they opt back in before the SDK starts.
     queue.push({
       event,
       properties: { ...pageContext(), ...registered, ...payload },

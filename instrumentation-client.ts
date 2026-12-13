@@ -25,7 +25,12 @@ function afterLoadWhenIdle(start: () => void): void {
 // reach this app as its 404 page, mistyped, and may carry room keys, so
 // analytics stays off on any URL that might (see lib/overlayPath).
 if (mayCarryRoomKeys(window.location.pathname, window.location.search)) {
-  // Nothing to count.
+  // Nothing to count. Nor may a page opened from here learn the keys from
+  // its referrer and send them on: it gets the origin only.
+  const policy = document.createElement("meta");
+  policy.name = "referrer";
+  policy.content = "strict-origin";
+  document.head.append(policy);
 } else if (projectToken && host) {
   // Events tracked meanwhile are queued, not lost, and handed on to the next
   // page if this one is left before the SDK has started.
