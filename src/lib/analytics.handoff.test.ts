@@ -10,6 +10,7 @@ import {
 import {
   type AnalyticsSink,
   enableAnalytics,
+  notePageview,
   registerDesign,
   resetAnalyticsForTests,
   setAnalyticsSink,
@@ -32,6 +33,15 @@ function stubPage(href: string, title: string, storage: Map<string, string>) {
     removeItem: (key: string) => storage.delete(key),
   });
   return page;
+}
+
+/** A client-side route change: same document, new URL. */
+function navigate(
+  page: { location: { href: string; host: string; pathname: string } },
+  href: string,
+) {
+  const url = new URL(href);
+  page.location = { href: url.href, host: url.host, pathname: url.pathname };
 }
 
 function leave(page: EventTarget, persisted = false) {
@@ -142,6 +152,83 @@ describe("handing queued events to the next page", () => {
     const { sink, captured } = recordingSink();
     setAnalyticsSink(sink);
     expect(captured).toEqual([]);
+  });
+});
+
+describe("keeping the visit in order", () => {
+  test("three documents left one after the other stay in order", () => {
+    for (const [path, event] of [
+      ["/", "companion_link_reset"],
+      ["/squad", "companion_link_opened"],
+    ] as const) {
+      const page = stubPage(`https://x.test${path}`, path, storage);
+      enableAnalytics();
+      track(event, {});
+      leave(page);
+      resetAnalyticsForTests();
+      vi.unstubAllGlobals();
+    }
+
+    stubPage("https://x.test/about", "About", storage);
+    enableAnalytics();
+    track("companion_link_copied", { method: "clipboard" });
+    const { sink, captured } = recordingSink();
+    setAnalyticsSink(sink);
+
+    expect(
+      captured.map((c) => `${c.event} ${String(c.properties.$pathname)}`),
+    ).toEqual([
+      "$pageview /",
+      "companion_link_reset /",
+      "$pageview /squad",
+      "companion_link_opened /squad",
+      "companion_link_copied /about",
+    ]);
+    const times = captured.map((c) => c.timestamp!.getTime());
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+
+  test("routes left before the SDK starts are counted, the current one by the SDK", () => {
+    const page = stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics();
+    expect(notePageview()).toBeNull(); // Still the landing route.
+    navigate(page, "https://x.test/squad");
+    notePageview()?.("Squad");
+    track("companion_link_reset", {});
+    navigate(page, "https://x.test/about");
+    notePageview()?.("About");
+
+    const { sink, captured } = recordingSink();
+    setAnalyticsSink(sink);
+    expect(
+      captured.map((c) => `${c.event} ${String(c.properties.$pathname)}`),
+    ).toEqual([
+      "$pageview /",
+      "$pageview /squad",
+      "companion_link_reset /squad",
+    ]);
+    expect(captured[1].properties.__queued_title).toBe("Squad");
+    // The SDK watches routes itself from here.
+    navigate(page, "https://x.test/");
+    expect(notePageview()).toBeNull();
+  });
+
+  test("routes moved through before leaving are handed on too", () => {
+    const page = stubPage("https://x.test/", "Picker", storage);
+    enableAnalytics();
+    navigate(page, "https://x.test/squad");
+    notePageview();
+    leave(page);
+    resetAnalyticsForTests();
+
+    stubPage("https://x.test/about", "About", storage);
+    enableAnalytics();
+    const { sink, captured } = recordingSink();
+    setAnalyticsSink(sink);
+    expect(captured.map((c) => c.properties.$pathname)).toEqual([
+      "/",
+      "/squad",
+    ]);
   });
 });
 

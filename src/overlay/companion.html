@@ -28,7 +28,9 @@
       type="font/woff2"
       crossorigin
     />
-    <script type="module" src="./companion.ts"></script>
+    <!-- Root-absolute: the page is served at /overlay/companion, where
+         "./companion.ts" would resolve to /overlay/companion.ts. -->
+    <script type="module" src="/companion.ts"></script>
   </head>
   <body>
     <main id="companion"></main>

@@ -1,5 +1,6 @@
 import { enableAnalytics, setAnalyticsSink } from "@/lib/analytics";
 import { whenIdle } from "@/lib/idle";
+import { isOverlayPath } from "@/lib/overlayPath";
 
 const projectToken = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
 const host = process.env.NEXT_PUBLIC_POSTHOG_HOST;
@@ -19,8 +20,12 @@ function afterLoadWhenIdle(start: () => void): void {
 // Production builds are guarded in next.config.ts. Anywhere else, a missing
 // token just leaves analytics off, so a dev server runs without PostHog set up.
 // The stream overlay and its companion are not pages of this app: they set up
-// their own, SDK-free analytics (see lib/analyticsBeacon).
-if (projectToken && host) {
+// their own, SDK-free analytics (see lib/analyticsBeacon). A path under
+// /overlay only reaches this app as its 404 page, for a mistyped link that
+// may carry room keys, so analytics stays off there (see lib/overlayPath).
+if (isOverlayPath(window.location.pathname)) {
+  // Nothing to count.
+} else if (projectToken && host) {
   // Events tracked meanwhile are queued, not lost, and handed on to the next
   // page if this one is left before the SDK has started.
   enableAnalytics();

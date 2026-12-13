@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
 import { getAllHeroes } from "@/data/heroes";
+import { isOverlayPath } from "@/lib/overlayPath";
 import {
   controlKeyFor,
   generateRoomSecret,
@@ -482,5 +483,24 @@ describe("nextOverlayHero", () => {
       undefined,
     );
     expect(["ana", "mercy"]).toContain(hero.key);
+  });
+});
+
+describe("isOverlayPath", () => {
+  test("covers the overlay, its companion and anything mistyped under them", () => {
+    for (const path of [
+      "/overlay",
+      "/overlay/",
+      "/overlay/companion",
+      "/overlay/companio",
+    ]) {
+      expect(isOverlayPath(path)).toBe(true);
+    }
+  });
+
+  test("leaves the site's own pages alone", () => {
+    for (const path of ["/", "/squad", "/overlayish", "/share/hero"]) {
+      expect(isOverlayPath(path)).toBe(false);
+    }
   });
 });

@@ -299,12 +299,13 @@ const HANDOFF_KEY = "analyticsHandoff";
  */
 const QUEUED_TITLE = "__queued_title";
 /**
- * This page's own view, kept until the sink arrives: the SDK counts the page
- * it starts on itself, so this is only ever sent when the visitor leaves
- * before it has started (see {@link handOff}).
+ * The view of the route the visitor is on, held in the queue with everything
+ * else, in order. The SDK counts the page it starts on itself, so this one is
+ * dropped when the sink arrives on the same route; views of routes left
+ * before then stay queued, and are sent (see {@link notePageview}).
  */
-let landing: QueuedEvent | null = null;
-/** This page load, to tell its own view from ones handed to it. */
+let currentView: QueuedEvent | null = null;
+/** This page load, to tell its own views from ones handed to it. */
 let pageId = "";
 let watchingForHandoff = false;
 
@@ -321,36 +322,79 @@ function pageContext(): Record<string, unknown> {
   return { $current_url: href, $host: host, $pathname: pathname };
 }
 
+/** A view of the route the visitor is on now, held for the sink. */
+function heldView(): QueuedEvent {
+  return {
+    event: "$pageview",
+    properties: {
+      ...pageContext(),
+      ...registered,
+      [QUEUED_TITLE]: document.title,
+    },
+    timestamp: new Date(),
+    ownView: pageId,
+  };
+}
+
+/** Keeps the newest {@link MAX_QUEUED_EVENTS}. */
+function trimQueue(): void {
+  queue.splice(0, Math.max(0, queue.length - MAX_QUEUED_EVENTS));
+}
+
 /**
  * Turns analytics on for this page. Events tracked from now on are queued
  * until {@link setAnalyticsSink} hands over where they go, and if the page
  * goes away first they wait for the next page of the visit in this tab,
- * along with a view of this page, instead of going uncounted.
+ * along with the views of this page, instead of going uncounted.
  */
 export function enableAnalytics(): void {
   enabled = true;
   if (typeof window === "undefined" || watchingForHandoff || sink) return;
   watchingForHandoff = true;
   pageId = Math.random().toString(36).slice(2);
-  landing = {
-    event: "$pageview",
-    properties: { ...pageContext(), [QUEUED_TITLE]: document.title },
-    timestamp: new Date(),
-    ownView: pageId,
-  };
-  // What earlier pages could not send goes first.
+  // What earlier pages could not send goes first, then this page's view.
   queue.unshift(...takeHandoff());
-  queue.splice(0, Math.max(0, queue.length - MAX_QUEUED_EVENTS));
+  currentView = heldView();
+  queue.push(currentView);
+  trimQueue();
   window.addEventListener("pagehide", handOff);
   window.addEventListener("pageshow", takeBackHandoff);
+}
+
+/**
+ * Holds a view of a route the visitor moved to before the SDK started: the
+ * SDK only watches route changes once it is running, so the route left would
+ * otherwise go uncounted. Call it on each route change; a repeat is ignored.
+ * Returns a way to give the view the new route's title, which the router sets
+ * a little after the change, or null when nothing was held.
+ */
+export function notePageview(): ((title: string) => void) | null {
+  if (!enabled || sink || !watchingForHandoff) return null;
+  if (currentView?.properties.$pathname === window.location.pathname) {
+    return null;
+  }
+  if (queue.length >= MAX_QUEUED_EVENTS) return null;
+  const view = heldView();
+  queue.push(view);
+  currentView = view;
+  return (title) => {
+    view.properties[QUEUED_TITLE] = title;
+  };
 }
 
 /** Sends everything queued so far, then every later event, to `next`. */
 export function setAnalyticsSink(next: AnalyticsSink): void {
   enabled = true;
   sink = next;
-  // The SDK counts the page it starts on.
-  landing = null;
+  // The SDK counts the route it starts on itself.
+  if (
+    currentView &&
+    currentView.properties.$pathname === pageContext().$pathname
+  ) {
+    const index = queue.indexOf(currentView);
+    if (index !== -1) queue.splice(index, 1);
+  }
+  currentView = null;
   if (Object.keys(registered).length > 0) next.register(registered);
   for (const { event, properties, timestamp } of queue.splice(0)) {
     next.capture(event, { ...properties }, timestamp);
@@ -358,21 +402,19 @@ export function setAnalyticsSink(next: AnalyticsSink): void {
 }
 
 /**
- * Leaves this page's queued events, and its view, for the next page of the
- * visit in this tab: the visitor is leaving before the SDK has started.
+ * Leaves this page's queued events and views for the next page of the visit
+ * in this tab: the visitor is leaving before the SDK has started.
  */
 function handOff(): void {
   if (sink || !enabled) return;
-  const calls = queue.splice(0);
-  if (landing) {
-    // Stamped with the design as it is now, which the view was counted under
-    // had the SDK been there to count it.
-    calls.unshift({
-      ...landing,
-      properties: { ...registered, ...landing.properties },
-    });
-    landing = null;
-  }
+  const calls = queue.splice(0).map((call) =>
+    // This page's views, stamped with the design as it is now if they were
+    // held before it was known, as the SDK would have counted them.
+    call.ownView === pageId
+      ? { ...call, properties: { ...registered, ...call.properties } }
+      : call,
+  );
+  currentView = null;
   if (calls.length === 0) return;
   for (const call of calls) scrubSecrets(call.properties);
   try {
@@ -387,23 +429,27 @@ function handOff(): void {
 
 /**
  * A page restored from the back/forward cache takes back whatever the page
- * it went to has not sent: its own view to keep until its sink arrives, and
- * the rest queued again.
+ * it went to has not sent, in order: its own view of the route it shows is
+ * held again until its sink arrives, and the rest is queued.
  */
 function takeBackHandoff(event: PageTransitionEvent): void {
   if (!event.persisted) return;
   const calls = takeHandoff();
-  const own = calls.find((call) => call.ownView === pageId);
-  const rest = calls.filter((call) => call.ownView !== pageId);
   if (sink) {
-    for (const call of rest) {
+    for (const call of calls) {
       sink.capture(call.event, { ...call.properties }, call.timestamp);
     }
     return;
   }
-  if (own) landing = own;
-  queue.unshift(...rest);
-  queue.splice(0, Math.max(0, queue.length - MAX_QUEUED_EVENTS));
+  queue.unshift(...calls);
+  currentView =
+    calls.findLast(
+      (call) =>
+        call.ownView === pageId &&
+        call.event === "$pageview" &&
+        call.properties.$pathname === window.location.pathname,
+    ) ?? null;
+  trimQueue();
 }
 
 /** Takes what an earlier page left, emptying the slot so it is sent once. */
@@ -463,7 +509,7 @@ export function resetAnalyticsForTests(): void {
   registered = {};
   queue.length = 0;
   samplers.clear();
-  landing = null;
+  currentView = null;
   pageId = "";
   if (watchingForHandoff && typeof window !== "undefined") {
     window.removeEventListener("pagehide", handOff);

@@ -95,7 +95,10 @@ export default function AboutContent() {
         rel="noopener noreferrer"
       >
         {/* The navbar draws its symbol on every page. */}
-        <BmcLogo className="w-[20em] h-auto" title="Buy Me a Coffee" />
+        <BmcLogo
+          className="w-[20em] max-w-full h-auto"
+          title="Buy Me a Coffee"
+        />
       </a>
 
       <h2 className="text-[rgb(248,158,74)] text-start">Contact me</h2>
